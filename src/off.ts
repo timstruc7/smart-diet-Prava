@@ -41,6 +41,10 @@ export function toProduct(p: any): Product {
 }
 
 function rawProduct(p: any): Product {
+  return { ...rawOff(p), source: 'Open Food Facts' };
+}
+
+function rawOff(p: any): Product {
   const n = p.nutriments || {};
   const kcal = num(n['energy-kcal_100g']) ?? (num(n['energy_100g']) !== undefined ? num(n['energy_100g'])! / 4.184 : undefined);
   const cats: string[] = p.categories_tags || [];
@@ -155,8 +159,62 @@ export async function fetchProduct(raw: string, type = ''): Promise<Product | nu
       lastErr = e;
     }
   }
+  // Not in Open Food Facts: try other free databases.
+  for (const v of variants.slice(0, 3)) {
+    const other = (await fromUsda(v).catch(() => null)) ?? (await fromUpcItemDb(v).catch(() => null));
+    if (other) return other;
+  }
   if (lastErr) throw new Error('Ni povezave z bazo izdelkov. Preveri internet in poskusi znova.');
   return null;
+}
+
+const blank = (code: string): Product => ({
+  code, name: 'Neznan izdelek', brand: '', quantity: '', nutr: {}, ingredients: '',
+  allergenTags: [], traceTags: [], additives: [], isDrink: false, categories: '',
+});
+
+// USDA FoodData Central (free, US government): branded foods incl. many imported European products, with nutrition.
+const USDA_KEY = 'DEMO_KEY';
+async function fromUsda(code: string): Promise<Product | null> {
+  const j = await getJSON(`https://api.nal.usda.gov/fdc/v1/foods/search?api_key=${USDA_KEY}&dataType=Branded&pageSize=5&query=${encodeURIComponent(code)}`, 8000);
+  const strip = (x: string) => String(x || '').replace(/^0+/, '');
+  const f = (j?.foods || []).find((x: any) => strip(x.gtinUpc) === strip(code));
+  if (!f) return null;
+  const nv = (id: number) => num((f.foodNutrients || []).find((n: any) => n.nutrientId === id)?.value);
+  const sodium = nv(1093); // mg
+  const title = (s: string) => s.toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase());
+  const p: Product = {
+    ...blank(code),
+    name: title(f.description || 'Neznan izdelek'),
+    brand: title(f.brandName || f.brandOwner || ''),
+    quantity: f.packageWeight || '',
+    ingredients: (f.ingredients || '').trim(),
+    categories: f.foodCategory || '',
+    isDrink: /beverage|drink|juice|water|soda/i.test(f.foodCategory || ''),
+    nutr: {
+      kcal: nv(1008) !== undefined ? Math.round(nv(1008)!) : undefined,
+      fat: nv(1004), sat: nv(1258), carbs: nv(1005), sugar: nv(2000), fiber: nv(1079), protein: nv(1003),
+      salt: sodium !== undefined ? Math.round((sodium / 1000) * 2.5 * 100) / 100 : undefined,
+    },
+    source: 'USDA FoodData Central',
+  };
+  return sanitize(p);
+}
+
+// UPCitemdb (free trial, no key): name, brand and photo for many products, but no nutrition.
+async function fromUpcItemDb(code: string): Promise<Product | null> {
+  const j = await getJSON(`https://api.upcitemdb.com/prod/trial/lookup?upc=${encodeURIComponent(code)}`, 8000);
+  const it = j?.items?.[0];
+  if (!it?.title) return null;
+  return {
+    ...blank(code),
+    name: it.title,
+    brand: it.brand || '',
+    quantity: it.size || '',
+    image: (it.images || []).find((u: string) => /^https:/.test(u)),
+    categories: it.category || '',
+    source: 'UPCitemdb',
+  };
 }
 
 export async function searchProducts(q: string): Promise<Product[]> {

@@ -29,6 +29,7 @@ export interface Product {
   categories: string;
   notes?: string[]; // e.g. values from the database that look wrong and were left out
   fromLabel?: boolean; // filled in from a photo of the label
+  source?: string; // where the data came from, shown under the product
 }
 
 export type Verdict = 'healthy' | 'moderate' | 'unhealthy';

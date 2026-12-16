@@ -186,7 +186,7 @@ export function ProductScreen({ rec: initial, onBack, onProfile }: { rec: ScanRe
           )}
 
           <Text style={{ fontFamily: F.m, fontSize: 12, color: C.sub, textAlign: 'center', lineHeight: 18 }}>
-            Podatki: Open Food Facts. Vedno preveri deklaracijo na embalaži – podatki v bazi so lahko nepopolni.
+            Podatki: {[p.source ?? 'Open Food Facts', p.fromLabel ? 'fotografija deklaracije' : ''].filter(Boolean).join(' + ')}. Vedno preveri deklaracijo na embalaži – podatki v bazi so lahko nepopolni.
           </Text>
         </View>
       </ScrollView>

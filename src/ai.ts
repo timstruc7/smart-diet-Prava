@@ -87,6 +87,6 @@ export function mergeLabel(p: Product, l: Label): Product {
 export function emptyProduct(code: string): Product {
   return {
     code, name: 'Neznan izdelek', brand: '', quantity: '', nutr: {}, ingredients: '',
-    allergenTags: [], traceTags: [], additives: [], isDrink: false, categories: '',
+    allergenTags: [], traceTags: [], additives: [], isDrink: false, categories: '', source: '',
   };
 }
