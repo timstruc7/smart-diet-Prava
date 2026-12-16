@@ -1,4 +1,7 @@
-import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState } from 'react-native';
+import { CLOUD } from './config';
+import { pull, push } from './cloud';
 import * as S from './storage';
 import type { AiResult, Allergen, Product, ScanRecord, User } from './types';
 import { analyse } from './analysis';
@@ -34,15 +37,35 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [saved, setSaved] = useState<ScanRecord[]>([]);
   const [apiKey, setKey] = useState<string | null>(null);
 
+  // Cloud sync state: only push after the online copy has been read, so a stale device never overwrites it.
+  const synced = useRef(false);
+  const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Read the user's online copy; if there is none yet, upload what this device has.
+  const syncDown = useCallback(async (u: NonNullable<Ctx['user']>, local: { a: Allergen[] | null; h: ScanRecord[]; sv: ScanRecord[] }) => {
+    if (!CLOUD || !u.id) return local;
+    try {
+      const remote = await pull(u.id);
+      synced.current = true;
+      if (remote) return { a: remote.allergens, h: remote.history, sv: remote.saved };
+      await push(u.id, { allergens: local.a, history: local.h, saved: local.sv });
+    } catch {
+      synced.current = false; // offline: keep the local copy, try again later
+    }
+    return local;
+  }, []);
+
   const loadUser = useCallback(async (u: Ctx['user']) => {
+    synced.current = false;
     if (!u) return setUser(null);
     // Load the lists before setting the user, so the persist effects never write empty lists over stored ones.
-    const [a, h, sv] = await Promise.all([S.loadAllergens(u.email), S.loadHistory(u.email), S.loadSaved(u.email)]);
+    const [a0, h0, sv0] = await Promise.all([S.loadAllergens(u.email), S.loadHistory(u.email), S.loadSaved(u.email)]);
+    const { a, h, sv } = await syncDown(u, { a: a0, h: h0, sv: sv0 });
     setAll(a);
     setHistory(h);
     setSaved(sv);
     setUser(u);
-  }, []);
+  }, [syncDown]);
 
   useEffect(() => {
     (async () => {
@@ -55,9 +78,30 @@ export function AppProvider({ children }: { children: ReactNode }) {
     })();
   }, [loadUser]);
 
-  // Persist whenever lists change.
+  // Persist whenever lists change: on the device at once, online a moment later.
   useEffect(() => { if (user) S.saveHistory(user.email, history); }, [history, user]);
   useEffect(() => { if (user) S.saveSaved(user.email, saved); }, [saved, user]);
+  useEffect(() => {
+    if (!CLOUD || !user?.id || !synced.current) return;
+    if (pending.current) clearTimeout(pending.current);
+    const id = user.id;
+    pending.current = setTimeout(() => {
+      pending.current = null;
+      push(id, { allergens, history, saved }).catch(() => {});
+    }, 1200);
+  }, [allergens, history, saved, user]);
+
+  // Coming back to the app: pick up changes made on the other device.
+  useEffect(() => {
+    if (!CLOUD) return;
+    const sub = AppState.addEventListener('change', async (st) => {
+      if (st !== 'active' || !user?.id || pending.current) return;
+      const { a, h, sv } = await syncDown(user, { a: allergens, h: history, sv: saved });
+      if (pending.current) return; // the user changed something meanwhile
+      setAll(a); setHistory(h); setSaved(sv);
+    });
+    return () => sub.remove();
+  }, [user, allergens, history, saved, syncDown]);
 
   const value = useMemo<Ctx>(() => ({
     ready, user, allergens, history, saved, apiKey,
@@ -70,6 +114,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       await loadUser(await S.currentSession());
     },
     async signOut() {
+      if (pending.current) clearTimeout(pending.current);
+      if (CLOUD && user?.id && synced.current) await push(user.id, { allergens, history, saved }).catch(() => {});
+      pending.current = null;
+      synced.current = false;
       await S.logout();
       setUser(null); setAll(null); setHistory([]); setSaved([]);
     },

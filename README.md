@@ -33,6 +33,15 @@ npx expo start
 
 4. S telefonom skeniraj QR kodo, ki se izpiše (iPhone: s kamero, Android: v Expo Go). Telefon in računalnik morata biti v istem omrežju Wi-Fi.
 
+## Skupni računi (telefon + računalnik)
+
+Ko je nastavljen Supabase (brezplačen), deluje isti račun na vseh napravah. Alergeni, zgodovina in shranjeni izdelki se sinhronizirajo. Brez Supabase so računi shranjeni samo v napravi.
+
+1. Na [supabase.com](https://supabase.com) ustvari brezplačen projekt (regija npr. Central EU).
+2. **SQL Editor → New query** → prilepi vsebino `supabase/schema.sql` → **Run**.
+3. **Authentication → Sign In / Providers → Email** → izklopi **Confirm email** (ali pa v *URL Configuration* nastavi *Site URL* na naslov aplikacije).
+4. **Project Settings → API Keys**: *Project URL* in *publishable* (oz. *anon*) ključ vpiši v `src/config.ts`. Ta ključ je namenjen javni uporabi, podatke ščitijo pravila v `schema.sql`.
+
 ## Namestitev na iPhone (brez Expo Go)
 
 Aplikacija deluje tudi kot spletna aplikacija, ki si jo dodaš na domači zaslon. Odpre se čez cel zaslon, z lastno ikono in brez Safarijeve vrstice. Ob vsakem pushu na `main` jo GitHub Actions zgradi in objavi na GitHub Pages (`.github/workflows/pages.yml`).
@@ -49,7 +58,7 @@ Na iPhonu:
 2. Tapni **Deli** (kvadrat s puščico) → **Dodaj na začetni zaslon** → **Dodaj**.
 3. Smart Diet odpri z ikone na domačem zaslonu in dovoli dostop do kamere.
 
-Omejitve spletne različice: svetilke ni mogoče prižgati, podatki (račun, zgodovina, shranjeni) pa so shranjeni v tem brskalniku na tem telefonu.
+Omejitev spletne različice: svetilke ni mogoče prižgati.
 
 ## Prava aplikacija (APK / App Store)
 
@@ -74,6 +83,6 @@ src/components/Logo.tsx logotip (list iz črtne kode)
 
 ## Opombe
 
-- Računi so zdaj shranjeni **lokalno na telefonu** (gesla so zgoščena s SHA-256 in soljo). Za račune, ki delujejo na več napravah, je treba dodati strežnik (npr. Supabase ali Firebase).
+- Brez Supabase so računi shranjeni **lokalno v napravi** (gesla so zgoščena s SHA-256 in soljo). S Supabase so računi skupni, glej zgoraj.
 - API ključ za AI je shranjen samo na telefonu uporabnika. Če boš aplikacijo objavil za druge, naj klic AI teče prek tvojega strežnika, da ključ ne bo v aplikaciji.
 - Ocena je informativna in ni medicinski nasvet. Pri resnih alergijah vedno preveri deklaracijo na embalaži.

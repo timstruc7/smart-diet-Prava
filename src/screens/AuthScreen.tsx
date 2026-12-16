@@ -5,7 +5,8 @@ import { Logo } from '../components/Logo';
 import { Button, Field, Sticker } from '../components/UI';
 import { BW, C, F, R, box } from '../theme';
 import { useApp } from '../store';
-import { SESSION_DAYS } from '../storage';
+import { Notice, SESSION_DAYS } from '../storage';
+import { CLOUD } from '../config';
 
 export function AuthScreen() {
   const { signIn, signUp } = useApp();
@@ -15,10 +16,12 @@ export function AuthScreen() {
   const [email, setEmail] = useState('');
   const [pw, setPw] = useState('');
   const [err, setErr] = useState('');
+  const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
 
   async function submit() {
     setErr('');
+    setNote('');
     if (mode === 'up' && name.trim().length < 2) return setErr('Vpiši svoje ime.');
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setErr('Vpiši veljaven e-naslov.');
     if (pw.length < 6) return setErr('Geslo mora imeti vsaj 6 znakov.');
@@ -27,7 +30,10 @@ export function AuthScreen() {
       if (mode === 'in') await signIn(email, pw);
       else await signUp(name, email, pw);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Napaka pri prijavi.');
+      if (e instanceof Notice) {
+        setNote(e.message);
+        setMode('in');
+      } else setErr(e instanceof Error ? e.message : 'Napaka pri prijavi.');
     } finally {
       setBusy(false);
     }
@@ -56,7 +62,7 @@ export function AuthScreen() {
           <View style={{ ...box(C.white, 6), borderRadius: R.lg, padding: 20, gap: 16 }}>
             <View style={{ flexDirection: 'row', borderWidth: BW, borderColor: C.ink, borderRadius: 14, padding: 3, backgroundColor: C.bg }}>
               {(['in', 'up'] as const).map((m) => (
-                <Pressable key={m} onPress={() => { setMode(m); setErr(''); }}
+                <Pressable key={m} onPress={() => { setMode(m); setErr(''); setNote(''); }}
                   style={{ flex: 1, height: 42, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: mode === m ? C.ink : 'transparent' }}>
                   <Text style={{ fontFamily: F.d, fontSize: 13, color: mode === m ? C.lime : C.ink }}>{m === 'in' ? 'Prijava' : 'Registracija'}</Text>
                 </Pressable>
@@ -70,10 +76,15 @@ export function AuthScreen() {
                 <Text style={{ fontFamily: F.b, color: C.ink, fontSize: 14 }}>{err}</Text>
               </View>
             )}
+            {!!note && (
+              <View style={{ backgroundColor: C.mint, borderWidth: 2, borderColor: C.ink, borderRadius: 10, padding: 10 }}>
+                <Text style={{ fontFamily: F.b, color: C.ink, fontSize: 14 }}>{note}</Text>
+              </View>
+            )}
             <Button title={mode === 'in' ? 'Prijava →' : 'Ustvari račun →'} onPress={submit} loading={busy} />
           </View>
           <Text style={{ fontFamily: F.m, fontSize: 13, color: C.sub, textAlign: 'center' }}>
-            Po prijavi ostaneš prijavljen {SESSION_DAYS} dni.
+            Po prijavi ostaneš prijavljen {SESSION_DAYS} dni.{CLOUD ? ' Isti račun deluje na telefonu in računalniku.' : ''}
           </Text>
         </View>
       </ScrollView>

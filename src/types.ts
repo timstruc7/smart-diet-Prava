@@ -69,4 +69,5 @@ export interface ScanRecord {
 export interface User {
   name: string;
   email: string;
+  id?: string; // Supabase user id when accounts are shared online
 }

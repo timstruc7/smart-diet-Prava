@@ -3,6 +3,11 @@ import * as SecureStore from 'expo-secure-store';
 import * as Crypto from 'expo-crypto';
 import { Platform } from 'react-native';
 import type { Allergen, ScanRecord, User } from './types';
+import { CLOUD } from './config';
+import { authError, sb } from './cloud';
+
+// Shown instead of an error, e.g. "check your e-mail".
+export class Notice extends Error {}
 
 export const SESSION_DAYS = 30;
 const DAY = 24 * 60 * 60 * 1000;
@@ -45,6 +50,13 @@ const hash = (salt: string, pw: string) =>
 const norm = (e: string) => e.trim().toLowerCase();
 
 export async function register(name: string, email: string, password: string): Promise<User> {
+  if (CLOUD) {
+    const { data, error } = await sb().auth.signUp({ email: norm(email), password, options: { data: { name: name.trim() } } });
+    if (error) throw authError(error);
+    if (!data.session) throw new Notice('Poslali smo ti e-pošto. Potrdi e-naslov s povezavo v njej, nato se prijavi.');
+    await AsyncStorage.setItem('sd.loginAt', String(Date.now()));
+    return { name: name.trim(), email: norm(email), id: data.user?.id };
+  }
   const users = await readJSON<Record<string, StoredUser>>('sd.users', {});
   const key = norm(email);
   if (users[key]) throw new Error('Račun s tem e-naslovom že obstaja.');
@@ -55,6 +67,12 @@ export async function register(name: string, email: string, password: string): P
 }
 
 export async function login(email: string, password: string): Promise<User> {
+  if (CLOUD) {
+    const { data, error } = await sb().auth.signInWithPassword({ email: norm(email), password });
+    if (error) throw authError(error);
+    await AsyncStorage.setItem('sd.loginAt', String(Date.now()));
+    return { name: data.user.user_metadata?.name || norm(email).split('@')[0], email: norm(email), id: data.user.id };
+  }
   const users = await readJSON<Record<string, StoredUser>>('sd.users', {});
   const u = users[norm(email)];
   if (!u || (await hash(u.salt, password)) !== u.hash) throw new Error('Napačen e-naslov ali geslo.');
@@ -69,6 +87,19 @@ async function startSession(u: StoredUser): Promise<User> {
 
 export async function currentSession(): Promise<(User & { expires: number }) | null> {
   try {
+    if (CLOUD) {
+      const { data } = await sb().auth.getSession();
+      const u = data.session?.user;
+      const at = Number(await AsyncStorage.getItem('sd.loginAt')) || 0;
+      if (!u) return null;
+      // A login lasts 30 days, then the user signs in again.
+      if (!at || at + SESSION_DAYS * DAY < Date.now()) {
+        await logout();
+        return null;
+      }
+      const email = (u.email || '').toLowerCase();
+      return { id: u.id, email, name: u.user_metadata?.name || email.split('@')[0], expires: at + SESSION_DAYS * DAY };
+    }
     const raw = await secure.get('sd.session');
     if (!raw) return null;
     const s = JSON.parse(raw);
@@ -82,7 +113,14 @@ export async function currentSession(): Promise<(User & { expires: number }) | n
   }
 }
 
-export const logout = () => secure.del('sd.session');
+export async function logout() {
+  if (CLOUD) {
+    await AsyncStorage.removeItem('sd.loginAt');
+    await sb().auth.signOut().catch(() => {});
+    return;
+  }
+  await secure.del('sd.session');
+}
 
 // ---------- per-user data ----------
 const k = (email: string, what: string) => `sd.${what}.${email}`;
