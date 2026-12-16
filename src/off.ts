@@ -1,3 +1,4 @@
+import { getShared } from './cloud';
 import type { Product } from './types';
 
 // Open Food Facts – free, open product database (3M+ products, strong EU / Slovenian coverage).
@@ -142,6 +143,9 @@ async function getJSON(url: string, ms = 12000) {
 
 export async function fetchProduct(raw: string, type = ''): Promise<Product | null> {
   const variants = barcodeVariants(raw, type);
+  // Our own shared database first: products users completed from a label photo.
+  const own = await getShared(variants).catch(() => null);
+  if (own) return own;
   let lastErr: unknown = null;
   for (const v of variants) {
     try {

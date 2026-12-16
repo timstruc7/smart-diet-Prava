@@ -2,8 +2,8 @@ import 'react-native-url-polyfill/auto';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { Platform } from 'react-native';
-import { SUPABASE_ANON_KEY, SUPABASE_URL } from './config';
-import type { Allergen, ScanRecord } from './types';
+import { CLOUD, SUPABASE_ANON_KEY, SUPABASE_URL } from './config';
+import type { Allergen, Product, ScanRecord } from './types';
 
 let client: SupabaseClient | null = null;
 export function sb(): SupabaseClient {
@@ -48,5 +48,22 @@ export async function push(userId: string, d: CloudData): Promise<void> {
     saved: d.saved,
     updated_at: new Date().toISOString(),
   });
+  if (error) throw error;
+}
+
+// ---------- shared product database (products filled in from label photos) ----------
+export async function getShared(codes: string[]): Promise<Product | null> {
+  if (!CLOUD || !codes.length) return null;
+  const { data, error } = await sb().from('products').select('code, data').in('code', codes).limit(codes.length);
+  if (error || !data?.length) return null;
+  // Prefer the spelling the camera read first.
+  const row = codes.map((c) => data.find((r) => r.code === c)).find(Boolean);
+  return row ? ({ ...(row.data as Product), code: row.code } as Product) : null;
+}
+
+export async function putShared(p: Product): Promise<void> {
+  if (!CLOUD || !p.code) return;
+  const { notes: _n, ...data } = p;
+  const { error } = await sb().from('products').upsert({ code: p.code, data, updated_at: new Date().toISOString() });
   if (error) throw error;
 }

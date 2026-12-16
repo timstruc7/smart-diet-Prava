@@ -9,6 +9,7 @@ import { BW, C, F, R, box, hard } from '../theme';
 import { useApp } from '../store';
 import { findAllergens, highlightWords, tagLabel, wordRe } from '../allergens';
 import { level, VERDICT } from '../analysis';
+import { putShared } from '../cloud';
 import { aiAnalyse, aiErrorMessage, mergeLabel, readLabel } from '../ai';
 import { canPhoto, pickPhoto, toJpegBase64 } from '../photo';
 import { sanitize } from '../off';
@@ -65,6 +66,7 @@ export function ProductScreen({ rec: initial, onBack, onProfile }: { rec: ScanRe
     try {
       const merged = mergeLabel(p, await readLabel(await toJpegBase64(f)));
       updateProduct(merged);
+      putShared(merged).catch(() => {});
       runAi(merged);
     } catch (e) {
       setLblErr(aiErrorMessage(e));

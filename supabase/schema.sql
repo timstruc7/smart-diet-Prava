@@ -45,3 +45,21 @@ end $$;
 
 revoke all on function public.ai_take(int) from public, anon;
 grant execute on function public.ai_take(int) to authenticated;
+
+-- Skupna baza izdelkov: izdelki, ki jih je kdo dopolnil s fotografijo deklaracije.
+-- Vsi prijavljeni uporabniki jih lahko berejo in dopolnjujejo.
+create table if not exists public.products (
+  code       text primary key,
+  data       jsonb not null,
+  updated_by uuid references auth.users (id) on delete set null default auth.uid(),
+  updated_at timestamptz not null default now()
+);
+alter table public.products enable row level security;
+grant select, insert, update on public.products to authenticated;
+
+drop policy if exists "read products" on public.products;
+create policy "read products" on public.products for select to authenticated using (true);
+drop policy if exists "add products" on public.products;
+create policy "add products" on public.products for insert to authenticated with check (true);
+drop policy if exists "edit products" on public.products;
+create policy "edit products" on public.products for update to authenticated using (true) with check (true);

@@ -7,6 +7,7 @@ import { Icon } from '../components/Icon';
 import { Button, H, Sub } from '../components/UI';
 import { C, F, R } from '../theme';
 import { fetchProduct } from '../off';
+import { putShared } from '../cloud';
 import { aiErrorMessage, emptyProduct, mergeLabel, readLabel } from '../ai';
 import { barcodeFromPhoto, canPhoto, pickPhoto, toJpegBase64 } from '../photo';
 import type { Product } from '../types';
@@ -89,6 +90,7 @@ export function ScannerScreen({ onClose, onFound, onSearch }: {
     try {
       const p = mergeLabel(emptyProduct(code), await readLabel(await toJpegBase64(f)));
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      putShared(p).catch(() => {});
       onFound(p);
     } catch (e) {
       setSt({ k: 'error', code, msg: aiErrorMessage(e) });
