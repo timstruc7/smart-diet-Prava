@@ -9,6 +9,9 @@ create table if not exists public.user_data (
 
 alter table public.user_data enable row level security;
 
+-- Let signed-in users reach the table through the Data API (RLS below still limits them to their own row).
+grant select, insert, update, delete on public.user_data to authenticated;
+
 -- Each user can only see and change their own row.
 drop policy if exists "own data" on public.user_data;
 create policy "own data" on public.user_data
