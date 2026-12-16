@@ -1,0 +1,41 @@
+{
+  "expo": {
+    "name": "Smart Diet",
+    "slug": "smart-diet",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#FFFFFF"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "si.smartdiet.app",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Smart Diet uporablja kamero za skeniranje črtnih kod na izdelkih."
+      }
+    },
+    "android": {
+      "package": "si.smartdiet.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#0E8A4F",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "permissions": ["android.permission.CAMERA"],
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      ["expo-camera", { "cameraPermission": "Smart Diet uporablja kamero za skeniranje črtnih kod na izdelkih.", "recordAudioAndroid": false }],
+      "expo-secure-store",
+      "expo-font"
+    ]
+  }
+}

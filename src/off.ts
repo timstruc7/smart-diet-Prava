@@ -1,0 +1,138 @@
+import type { Product } from './types';
+
+// Open Food Facts – free, open product database (3M+ products, strong EU / Slovenian coverage).
+const BASE = 'https://world.openfoodfacts.org';
+const FIELDS = [
+  'code', 'product_name', 'product_name_sl', 'product_name_en', 'generic_name', 'brands', 'quantity',
+  'image_front_url', 'image_url', 'nutriments', 'serving_size', 'ingredients_text', 'ingredients_text_sl',
+  'ingredients_text_en', 'allergens_tags', 'traces_tags', 'additives_tags', 'nutriscore_grade', 'nova_group',
+  'categories_tags', 'categories',
+].join(',');
+const HEADERS = { 'User-Agent': 'SmartDiet/1.0 (mobile app)', Accept: 'application/json' };
+
+const num = (v: unknown) => {
+  const n = typeof v === 'string' ? parseFloat(v) : (v as number);
+  return typeof n === 'number' && isFinite(n) ? n : undefined;
+};
+
+export function toProduct(p: any): Product {
+  const n = p.nutriments || {};
+  const kcal = num(n['energy-kcal_100g']) ?? (num(n['energy_100g']) !== undefined ? num(n['energy_100g'])! / 4.184 : undefined);
+  const cats: string[] = p.categories_tags || [];
+  return {
+    code: String(p.code || ''),
+    name: p.product_name_sl || p.product_name || p.product_name_en || p.generic_name || 'Neznan izdelek',
+    brand: (p.brands || '').split(',')[0].trim(),
+    quantity: p.quantity || '',
+    image: p.image_front_url || p.image_url || undefined,
+    nutr: {
+      kcal: kcal !== undefined ? Math.round(kcal) : undefined,
+      fat: num(n['fat_100g']),
+      sat: num(n['saturated-fat_100g']),
+      carbs: num(n['carbohydrates_100g']),
+      sugar: num(n['sugars_100g']),
+      fiber: num(n['fiber_100g']),
+      protein: num(n['proteins_100g']),
+      salt: num(n['salt_100g']) ?? (num(n['sodium_100g']) !== undefined ? num(n['sodium_100g'])! * 2.5 : undefined),
+    },
+    serving: p.serving_size || undefined,
+    ingredients: (p.ingredients_text_sl || p.ingredients_text || p.ingredients_text_en || '').trim(),
+    allergenTags: p.allergens_tags || [],
+    traceTags: p.traces_tags || [],
+    additives: (p.additives_tags || []).map((a: string) => a.replace(/^en:/, '').toUpperCase()),
+    nutriscore: ['a', 'b', 'c', 'd', 'e'].includes(p.nutriscore_grade) ? p.nutriscore_grade : undefined,
+    nova: num(p.nova_group),
+    isDrink: cats.some((c) => /beverage|drink|water|juice|sodas/.test(c)),
+    categories: p.categories || '',
+  };
+}
+
+// ---------- barcode normalisation ----------
+function upcEtoA(e: string): string | null {
+  // e: 8 digits (number system + 6 + check) or 6 digits
+  const d = e.length === 8 ? e.slice(1, 7) : e.length === 6 ? e : null;
+  if (!d) return null;
+  const ns = e.length === 8 ? e[0] : '0';
+  const chk = e.length === 8 ? e[7] : '';
+  const [a, b, c, x, y, z] = d.split('');
+  let m: string;
+  if ('012'.includes(z)) m = `${a}${b}${z}0000${c}${x}${y}`;
+  else if (z === '3') m = `${a}${b}${c}00000${x}${y}`;
+  else if (z === '4') m = `${a}${b}${c}${x}00000${y}`;
+  else m = `${a}${b}${c}${x}${y}0000${z}`;
+  const body = ns + m;
+  return body + (chk || checkDigit(body));
+}
+
+function checkDigit(body: string): string {
+  let sum = 0;
+  body.split('').reverse().forEach((ch, i) => (sum += +ch * (i % 2 === 0 ? 3 : 1)));
+  return String((10 - (sum % 10)) % 10);
+}
+
+// Every plausible GTIN spelling of what the camera read, most likely first.
+export function barcodeVariants(raw: string, type = ''): string[] {
+  let s = raw.trim();
+  // GS1 Digital Link QR codes: https://id.example.com/01/04012345678901/...
+  const dl = s.match(/\/01\/(\d{8,14})/);
+  if (dl) s = dl[1];
+  // GS1 element strings: (01)04012345678901 or ]C101...
+  const ai = s.replace(/^\]C1|^\]e0|^\]d2/, '').match(/^\(?01\)?(\d{14})/);
+  if (ai) s = ai[1];
+  const d = s.replace(/\D/g, '');
+  if (!d) return [];
+  const out = new Set<string>([d]);
+  const strip = d.replace(/^0+/, '');
+  if (d.length === 14) {
+    out.add(d.slice(1));
+    // packaging indicator ≠ 0: rebuild the consumer-unit EAN-13
+    const body12 = d.slice(1, 13);
+    out.add(body12 + checkDigit(body12));
+  }
+  if (d.length === 12) out.add('0' + d);
+  if (d.length === 13 && d.startsWith('0')) out.add(d.slice(1));
+  if ((d.length === 8 && /upc_?e/i.test(type)) || d.length === 6 || (d.length === 8 && /^[01]/.test(d))) {
+    const a = upcEtoA(d);
+    if (a) {
+      out.add(a);
+      out.add('0' + a);
+    }
+  }
+  if (strip.length >= 8 && strip.length < 13) out.add(strip.padStart(13, '0'));
+  if (strip) out.add(strip);
+  return [...out].filter((x) => x.length >= 6);
+}
+
+async function getJSON(url: string, ms = 12000) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), ms);
+  try {
+    const r = await fetch(url, { headers: HEADERS, signal: ctrl.signal });
+    if (r.status === 404) return null;
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return await r.json();
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+export async function fetchProduct(raw: string, type = ''): Promise<Product | null> {
+  const variants = barcodeVariants(raw, type);
+  let lastErr: unknown = null;
+  for (const v of variants) {
+    try {
+      const j = await getJSON(`${BASE}/api/v2/product/${encodeURIComponent(v)}.json?fields=${FIELDS}`);
+      if (j && j.status === 1 && j.product) return toProduct({ ...j.product, code: j.product.code || v });
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  if (lastErr) throw new Error('Ni povezave z bazo izdelkov. Preveri internet in poskusi znova.');
+  return null;
+}
+
+export async function searchProducts(q: string): Promise<Product[]> {
+  const url = `${BASE}/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=24&fields=${FIELDS}`;
+  const j = await getJSON(url, 15000);
+  return ((j && j.products) || []).filter((p: any) => p.code).map(toProduct);
+}
