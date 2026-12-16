@@ -9,9 +9,7 @@ import { BW, C, F, R, box, hard } from '../theme';
 import { useApp } from '../store';
 import { findAllergens, highlightWords, tagLabel, wordRe } from '../allergens';
 import { level, VERDICT } from '../analysis';
-import { putShared } from '../cloud';
-import { aiAnalyse, aiErrorMessage, labelHasData, mergeLabel, readLabel } from '../ai';
-import { canPhoto, pickPhoto, toJpegBase64 } from '../photo';
+import { aiAnalyse, aiErrorMessage } from '../ai';
 import { sanitize } from '../off';
 import type { Level, Product, ScanRecord } from '../types';
 
@@ -52,30 +50,6 @@ export function ProductScreen({ rec: initial, onBack, onProfile }: { rec: ScanRe
     if (!rec.ai) runAi();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code]);
-
-  // Photo of the label: AI reads ingredients and nutrition values that the database is missing.
-  const [lblBusy, setLblBusy] = useState(false);
-  const [lblErr, setLblErr] = useState('');
-  const n = p.nutr;
-  const gaps = !p.ingredients || n.kcal === undefined || n.salt === undefined || n.sugar === undefined || !!p.notes?.length;
-  async function fromLabel() {
-    setLblErr('');
-    const f = await pickPhoto();
-    if (!f) return;
-    setLblBusy(true);
-    try {
-      const l = await readLabel(await toJpegBase64(f));
-      const merged = mergeLabel(p, l);
-      updateProduct(merged);
-      putShared(merged).catch(() => {});
-      runAi(merged);
-      if (!labelHasData(l)) setLblErr('Na tej sliki ni sestavin ne tabele hranilnih vrednosti. Slikaj še zadnjo stran embalaže, od blizu in ostro.');
-    } catch (e) {
-      setLblErr(aiErrorMessage(e));
-    } finally {
-      setLblBusy(false);
-    }
-  }
 
   const ai = rec.ai;
   const score = ai?.score ?? rec.analysis.score;
@@ -163,10 +137,6 @@ export function ProductScreen({ rec: initial, onBack, onProfile }: { rec: ScanRe
             </Card>
           )}
 
-          {canPhoto && (gaps || p.fromLabel) && (
-            <LabelCard busy={lblBusy} err={lblErr} done={!!p.fromLabel} onPress={fromLabel} />
-          )}
-
           <Nutrition p={p} />
 
           {/* ingredients */}
@@ -199,35 +169,6 @@ export function ProductScreen({ rec: initial, onBack, onProfile }: { rec: ScanRe
         </Pressable>
       </View>
     </View>
-  );
-}
-
-function LabelCard({ busy, err, done, onPress }: { busy: boolean; err: string; done: boolean; onPress: () => void }) {
-  return (
-    <Pressable onPress={busy ? undefined : onPress}>
-      <Card style={{ gap: 8, backgroundColor: done ? C.white : C.butter }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <View style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-8deg' }] }}>
-            <Icon name="scan" color={C.lime} size={18} />
-          </View>
-          <Text style={st.h2}>{done ? 'Slikaj znova' : 'Manjkajo podatki?'}</Text>
-        </View>
-        {busy ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <ActivityIndicator color={C.ink} />
-            <Text style={st.body}>AI bere deklaracijo …</Text>
-          </View>
-        ) : (
-          <>
-            <Text style={[st.body, { color: C.ink }]}>
-              {done ? 'Če kaj ni prav prebrano, slikaj deklaracijo še enkrat, od bližje.' : 'Slikaj zadnjo stran embalaže (sestavine in tabelo hranilnih vrednosti) in AI dopolni manjkajoče podatke.'}
-            </Text>
-            {!!err && <Text style={[st.body, { color: C.red }]}>{err}</Text>}
-            <Text style={{ fontFamily: F.d, color: C.ink, fontSize: 14, textDecorationLine: 'underline' }}>Fotografiraj deklaracijo →</Text>
-          </>
-        )}
-      </Card>
-    </Pressable>
   );
 }
 

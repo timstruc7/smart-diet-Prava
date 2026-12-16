@@ -57,7 +57,9 @@ export async function getShared(codes: string[]): Promise<Product | null> {
   const { data, error } = await sb().from('products').select('code, data').in('code', codes).limit(codes.length);
   if (error || !data?.length) return null;
   // Prefer the spelling the camera read first.
-  const row = codes.map((c) => data.find((r) => r.code === c)).find(Boolean);
+  // Skip entries that hold nothing useful (e.g. a label photo that could not be read).
+  const useful = data.filter((r) => { const d = r.data as Product; return !!d?.ingredients || Object.values(d?.nutr ?? {}).some((v) => typeof v === 'number'); });
+  const row = codes.map((c) => useful.find((r) => r.code === c)).find(Boolean);
   return row ? ({ ...(row.data as Product), code: row.code } as Product) : null;
 }
 

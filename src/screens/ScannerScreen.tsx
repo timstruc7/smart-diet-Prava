@@ -7,9 +7,7 @@ import { Icon } from '../components/Icon';
 import { Button, H, Sub } from '../components/UI';
 import { C, F, R } from '../theme';
 import { fetchProduct } from '../off';
-import { putShared } from '../cloud';
-import { aiErrorMessage, emptyProduct, mergeLabel, readLabel } from '../ai';
-import { barcodeFromPhoto, canPhoto, pickPhoto, toJpegBase64 } from '../photo';
+import { barcodeFromPhoto, canPhoto, pickPhoto } from '../photo';
 import type { Product } from '../types';
 
 // Every symbology the device can read – EAN/UPC on food, but also ITF-14, Code 128/39/93, Codabar, QR, DataMatrix, PDF417, Aztec.
@@ -86,21 +84,6 @@ export function ScannerScreen({ onClose, onFound, onSearch }: {
     } catch {
       busy.current = true;
       setSt({ k: 'error', code: '', msg: 'Fotografije ni bilo mogoče prebrati.' });
-    }
-  }
-
-  // Product not in the database: read everything from a photo of the label.
-  async function photoLabel(code: string) {
-    const f = await pickPhoto();
-    if (!f) return;
-    setSt({ k: 'loading', code, what: 'AI bere deklaracijo…' });
-    try {
-      const p = mergeLabel(emptyProduct(code), await readLabel(await toJpegBase64(f)));
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-      putShared(p).catch(() => {});
-      onFound(p);
-    } catch (e) {
-      setSt({ k: 'error', code, msg: aiErrorMessage(e) });
     }
   }
 
@@ -199,14 +182,11 @@ export function ScannerScreen({ onClose, onFound, onSearch }: {
             </View>
             <Text style={s.sheetTitle}>{st.k === 'missing' ? 'Izdelka ni v bazi' : 'Napaka pri iskanju'}</Text>
             <Text style={[s.sheetSub, { textAlign: 'center' }]}>
-              {st.k === 'missing' ? `Koda ${st.code} še ni v bazi Open Food Facts.${canPhoto ? ' Slikaj deklaracijo in AI prebere podatke z embalaže.' : ' Poskusi ga najti po imenu.'}` : st.msg}
+              {st.k === 'missing' ? `Koda ${st.code} še ni v bazi Open Food Facts.Poglej podatke na embalaži ali ga poskusi najti po imenu.` : st.msg}
             </Text>
-            {st.k === 'missing' && canPhoto && (
-              <Button title="Fotografiraj deklaracijo" icon="scan" onPress={() => photoLabel(st.code)} style={{ alignSelf: 'stretch', marginTop: 6 }} />
-            )}
             <View style={{ flexDirection: 'row', gap: 10, alignSelf: 'stretch', marginTop: 6 }}>
               <Button title="Znova" kind="soft" onPress={st.k === 'error' && st.code ? () => { busy.current = false; lookup(st.code); } : again} style={{ flex: 1 }} />
-              <Button title="Išči po imenu" kind={st.k === 'missing' && canPhoto ? 'soft' : undefined} onPress={() => onSearch()} style={{ flex: 1.4 }} />
+              <Button title="Išči po imenu" onPress={() => onSearch()} style={{ flex: 1.4 }} />
             </View>
             {st.k === 'error' && <Pressable onPress={again}><Text style={{ fontFamily: F.s, color: C.ink, marginTop: 4, textDecorationLine: 'underline' }}>Skeniraj drugo kodo</Text></Pressable>}
           </View>
