@@ -7,12 +7,14 @@ import { Icon } from '../components/Icon';
 import { Button, H, Sub } from '../components/UI';
 import { C, F, R } from '../theme';
 import { fetchProduct } from '../off';
+import { aiErrorMessage, emptyProduct, mergeLabel, readLabel } from '../ai';
+import { barcodeFromPhoto, canPhoto, pickPhoto, toJpegBase64 } from '../photo';
 import type { Product } from '../types';
 
 // Every symbology the device can read – EAN/UPC on food, but also ITF-14, Code 128/39/93, Codabar, QR, DataMatrix, PDF417, Aztec.
 const ALL: BarcodeType[] = ['ean13', 'ean8', 'upc_a', 'upc_e', 'itf14', 'code128', 'code39', 'code93', 'codabar', 'qr', 'datamatrix', 'pdf417', 'aztec'];
 
-type State = { k: 'scan' } | { k: 'loading'; code: string } | { k: 'missing'; code: string } | { k: 'error'; code: string; msg: string };
+type State = { k: 'scan' } | { k: 'loading'; code: string; what?: string } | { k: 'missing'; code: string } | { k: 'error'; code: string; msg: string };
 
 export function ScannerScreen({ onClose, onFound, onSearch }: {
   onClose: () => void; onFound: (p: Product) => void; onSearch: (q?: string) => void;
@@ -59,6 +61,39 @@ export function ScannerScreen({ onClose, onFound, onSearch }: {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
     lookup(r.data, r.type);
   };
+
+  // The live camera can miss small, curved or shiny codes; a still photo is much sharper.
+  async function photoCode() {
+    if (busy.current) return;
+    const f = await pickPhoto();
+    if (!f) return;
+    busy.current = true;
+    setSt({ k: 'loading', code: '', what: 'Berem kodo s fotografije…' });
+    try {
+      const r = await barcodeFromPhoto(f);
+      busy.current = false;
+      if (r) return lookup(r.data, r.type);
+      busy.current = true;
+      setSt({ k: 'error', code: '', msg: 'Na fotografiji ni bilo mogoče prebrati kode. Slikaj od bližje, naravnost in ostro, ali vpiši številke pod kodo.' });
+    } catch {
+      busy.current = true;
+      setSt({ k: 'error', code: '', msg: 'Fotografije ni bilo mogoče prebrati.' });
+    }
+  }
+
+  // Product not in the database: read everything from a photo of the label.
+  async function photoLabel(code: string) {
+    const f = await pickPhoto();
+    if (!f) return;
+    setSt({ k: 'loading', code, what: 'AI bere deklaracijo…' });
+    try {
+      const p = mergeLabel(emptyProduct(code), await readLabel(await toJpegBase64(f)));
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      onFound(p);
+    } catch (e) {
+      setSt({ k: 'error', code, msg: aiErrorMessage(e) });
+    }
+  }
 
   const again = () => { busy.current = false; setSt({ k: 'scan' }); };
 
@@ -131,13 +166,18 @@ export function ScannerScreen({ onClose, onFound, onSearch }: {
                 <Icon name="search" color={C.ink} stroke={2.4} /><Text style={s.actionText}>Išči po imenu</Text>
               </Pressable>
             </View>
+            {canPhoto && (
+              <Pressable style={[s.action, { backgroundColor: C.white }]} onPress={photoCode}>
+                <Icon name="scan" color={C.ink} stroke={2.4} /><Text style={s.actionText}>Ne prebere? Fotografiraj kodo</Text>
+              </Pressable>
+            )}
           </>
         )}
         {st.k === 'loading' && (
           <View style={s.sheet}>
             <ActivityIndicator color={C.ink} size="large" />
-            <Text style={s.sheetTitle}>Iščem izdelek…</Text>
-            <Text style={s.sheetSub}>{st.code}</Text>
+            <Text style={s.sheetTitle}>{st.what ?? 'Iščem izdelek…'}</Text>
+            {!!st.code && <Text style={s.sheetSub}>{st.code}</Text>}
           </View>
         )}
         {(st.k === 'missing' || st.k === 'error') && (
@@ -147,11 +187,14 @@ export function ScannerScreen({ onClose, onFound, onSearch }: {
             </View>
             <Text style={s.sheetTitle}>{st.k === 'missing' ? 'Izdelka ni v bazi' : 'Napaka pri iskanju'}</Text>
             <Text style={[s.sheetSub, { textAlign: 'center' }]}>
-              {st.k === 'missing' ? `Koda ${st.code} še ni v bazi Open Food Facts. Poskusi ga najti po imenu.` : st.msg}
+              {st.k === 'missing' ? `Koda ${st.code} še ni v bazi Open Food Facts.${canPhoto ? ' Slikaj deklaracijo in AI prebere podatke z embalaže.' : ' Poskusi ga najti po imenu.'}` : st.msg}
             </Text>
+            {st.k === 'missing' && canPhoto && (
+              <Button title="Fotografiraj deklaracijo" icon="scan" onPress={() => photoLabel(st.code)} style={{ alignSelf: 'stretch', marginTop: 6 }} />
+            )}
             <View style={{ flexDirection: 'row', gap: 10, alignSelf: 'stretch', marginTop: 6 }}>
-              <Button title="Znova" kind="soft" onPress={st.k === 'error' ? () => { busy.current = false; lookup(st.code); } : again} style={{ flex: 1 }} />
-              <Button title="Išči po imenu" onPress={() => onSearch()} style={{ flex: 1.4 }} />
+              <Button title="Znova" kind="soft" onPress={st.k === 'error' && st.code ? () => { busy.current = false; lookup(st.code); } : again} style={{ flex: 1 }} />
+              <Button title="Išči po imenu" kind={st.k === 'missing' && canPhoto ? 'soft' : undefined} onPress={() => onSearch()} style={{ flex: 1.4 }} />
             </View>
             {st.k === 'error' && <Pressable onPress={again}><Text style={{ fontFamily: F.s, color: C.ink, marginTop: 4, textDecorationLine: 'underline' }}>Skeniraj drugo kodo</Text></Pressable>}
           </View>

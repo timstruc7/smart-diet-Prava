@@ -27,6 +27,8 @@ export interface Product {
   nova?: number;
   isDrink: boolean;
   categories: string;
+  notes?: string[]; // e.g. values from the database that look wrong and were left out
+  fromLabel?: boolean; // filled in from a photo of the label
 }
 
 export type Verdict = 'healthy' | 'moderate' | 'unhealthy';

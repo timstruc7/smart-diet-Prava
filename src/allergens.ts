@@ -67,3 +67,10 @@ export function tagLabel(tag: string): string {
   const s = tag.replace(/^[a-z]{2}:/, '').replace(/-/g, ' ');
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
+
+// Allergen named on a label ("mleko", "lešniki") -> Open Food Facts tag, so warnings work the same way.
+export function nameToTag(name: string): string {
+  const s = name.toLowerCase().trim();
+  const d = ALLERGENS.find((x) => x.id !== 'lactose' && (x.label.toLowerCase() === s || x.words.some((w) => wordRe(w).test(s))));
+  return d ? d.tags[0] : 'sl:' + s.replace(/\s+/g, '-');
+}

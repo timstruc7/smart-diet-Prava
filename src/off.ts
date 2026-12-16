@@ -15,7 +15,31 @@ const num = (v: unknown) => {
   return typeof n === 'number' && isFinite(n) ? n : undefined;
 };
 
+const SALTY = /salt|sol\b|soli|spice|seasoning|condiment|bouillon|broth|stock|soy|miso|anchov|fish-sauce|začimb|jušn/i;
+
+// Open Food Facts is edited by volunteers; drop values that cannot be right (e.g. 22 g salt in a yoghurt).
+export function sanitize(p: Product): Product {
+  const nu = { ...p.nutr };
+  const notes: string[] = [];
+  const fmt = (v: number) => String(v).replace('.', ',');
+  const drop = (k: keyof typeof nu, label: string) => {
+    notes.push(`Vrednost »${label}« v bazi (${fmt(nu[k]!)} g) je verjetno napačna, zato je ne upoštevamo.`);
+    nu[k] = undefined;
+  };
+  (['fat', 'carbs', 'protein', 'sugar', 'sat', 'fiber'] as const).forEach((k) => {
+    if (nu[k] !== undefined && nu[k]! > 100) drop(k, { fat: 'maščobe', carbs: 'ogljikovi hidrati', protein: 'beljakovine', sugar: 'sladkorji', sat: 'nasičene maščobe', fiber: 'vlaknine' }[k]);
+  });
+  if (nu.sugar !== undefined && nu.carbs !== undefined && nu.sugar > nu.carbs + 0.5) drop('sugar', 'sladkorji');
+  if (nu.sat !== undefined && nu.fat !== undefined && nu.sat > nu.fat + 0.5) drop('sat', 'nasičene maščobe');
+  if (nu.salt !== undefined && (nu.salt > 100 || (nu.salt > 8 && !SALTY.test(`${p.name} ${p.categories}`)))) drop('salt', 'sol');
+  return { ...p, nutr: nu, notes: notes.length ? notes : undefined };
+}
+
 export function toProduct(p: any): Product {
+  return sanitize(rawProduct(p));
+}
+
+function rawProduct(p: any): Product {
   const n = p.nutriments || {};
   const kcal = num(n['energy-kcal_100g']) ?? (num(n['energy_100g']) !== undefined ? num(n['energy_100g'])! / 4.184 : undefined);
   const cats: string[] = p.categories_tags || [];

@@ -1,6 +1,8 @@
 import { FunctionsFetchError, FunctionsHttpError } from '@supabase/supabase-js';
 import { sb } from './cloud';
-import type { AiResult, Allergen, Product } from './types';
+import { nameToTag } from './allergens';
+import { sanitize } from './off';
+import type { AiResult, Allergen, Nutrition, Product } from './types';
 
 // AI analiza teče na strežniku (Supabase Edge Function "ai-analyse", Google Gemini),
 // zato uporabniku ni treba vpisovati nobenega ključa.
@@ -21,7 +23,11 @@ export async function aiAnalyse(p: Product, mine: Allergen[]): Promise<AiResult>
     alergeni_uporabnika: mine.map((a) => a.label),
   };
 
-  const { data, error } = await sb().functions.invoke<AiResult>('ai-analyse', { body: { facts } });
+  return call<AiResult>({ facts });
+}
+
+async function call<T>(body: object): Promise<T> {
+  const { data, error } = await sb().functions.invoke<T>('ai-analyse', { body });
   if (error) {
     if (error instanceof FunctionsHttpError) {
       const msg = await (error.context as Response).json().then((j) => j?.error).catch(() => null);
@@ -36,4 +42,43 @@ export async function aiAnalyse(p: Product, mine: Allergen[]): Promise<AiResult>
 
 export function aiErrorMessage(e: unknown): string {
   return e instanceof Error ? e.message : 'AI analiza ni uspela.';
+}
+
+interface Label {
+  name: string; brand: string; quantity: string; ingredients: string;
+  allergens: string[]; traces: string[]; nutr: Nutrition;
+}
+
+// Photo of the package label -> what is printed on it (read by AI on the server).
+export function readLabel(jpegBase64: string): Promise<Label> {
+  return call<Label>({ image: jpegBase64, mime: 'image/jpeg' });
+}
+
+// Fill the gaps in a product with what was read from the label. The label wins over values the database got wrong.
+export function mergeLabel(p: Product, l: Label): Product {
+  const nutr: Nutrition = { ...p.nutr };
+  (Object.keys(l.nutr) as (keyof Nutrition)[]).forEach((k) => {
+    const v = l.nutr[k];
+    if (v !== undefined && v !== null) nutr[k] = v;
+  });
+  const merged: Product = {
+    ...p,
+    name: p.name && p.name !== 'Neznan izdelek' ? p.name : l.name || 'Neznan izdelek',
+    brand: p.brand || l.brand,
+    quantity: p.quantity || l.quantity,
+    ingredients: l.ingredients || p.ingredients,
+    allergenTags: p.allergenTags.length ? p.allergenTags : [...new Set(l.allergens.map(nameToTag))],
+    traceTags: p.traceTags.length ? p.traceTags : [...new Set(l.traces.map(nameToTag))],
+    nutr,
+    fromLabel: true,
+    notes: undefined,
+  };
+  return sanitize(merged);
+}
+
+export function emptyProduct(code: string): Product {
+  return {
+    code, name: 'Neznan izdelek', brand: '', quantity: '', nutr: {}, ingredients: '',
+    allergenTags: [], traceTags: [], additives: [], isDrink: false, categories: '',
+  };
 }

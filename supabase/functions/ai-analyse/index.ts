@@ -1,4 +1,5 @@
 // Smart Diet – AI analiza izdelka (Supabase Edge Function "ai-analyse").
+// Zna tudi prebrati fotografijo deklaracije (body.image).
 // Ključ za Google Gemini je shranjen kot skrivnost GEMINI_API_KEY na strežniku,
 // zato ga uporabniki aplikacije ne vidijo in ga ne vpisujejo.
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -32,6 +33,54 @@ const SCHEMA = {
   propertyOrdering: ['verdict', 'score', 'summary', 'pros', 'cons', 'tip'],
 };
 
+const LABEL_SYSTEM = `Na fotografiji je embalaža živila (deklaracija). Natančno prepiši, kar piše na njej. Ničesar ne izmišljuj: če podatka ni ali ni berljiv, ga izpusti.
+Hranilne vrednosti vrni na 100 g ali 100 ml (če je na embalaži samo na porcijo, preračunaj na 100 g, če je velikost porcije navedena; sicer izpusti). Sol v gramih; če je navedena samo natrij, sol = natrij × 2,5.
+Sestavine prepiši v izvirnem jeziku, kot so na embalaži (raje slovensko, če je na voljo). Alergene naštej v slovenščini (npr. gluten, mleko, jajca, oreščki, soja).
+found = false, če na sliki ni deklaracije živila.`;
+
+const NUM = { type: 'NUMBER' };
+const LABEL_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    found: { type: 'BOOLEAN' },
+    name: { type: 'STRING' },
+    brand: { type: 'STRING' },
+    quantity: { type: 'STRING' },
+    ingredients: { type: 'STRING' },
+    allergens: { type: 'ARRAY', items: { type: 'STRING' } },
+    traces: { type: 'ARRAY', items: { type: 'STRING' } },
+    kcal: NUM, fat: NUM, sat: NUM, carbs: NUM, sugar: NUM, fiber: NUM, protein: NUM, salt: NUM,
+  },
+  required: ['found'],
+};
+
+async function gemini(key: string, system: string, parts: unknown[], schema: unknown) {
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: system }] },
+      contents: [{ role: 'user', parts }],
+      generationConfig: { responseMimeType: 'application/json', responseSchema: schema, temperature: 0.2 },
+    }),
+  });
+  if (r.status === 429) return { err: json({ error: 'AI je ta trenutek preobremenjen. Poskusi čez minuto.' }, 503) };
+  if (!r.ok) {
+    console.error('Gemini', r.status, await r.text());
+    return { err: json({ error: `AI napaka (${r.status}).` }, 502) };
+  }
+  const g = await r.json();
+  const out = g?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? '').join('') ?? '';
+  try {
+    return { data: JSON.parse(out) };
+  } catch {
+    console.error('Gemini parse', out.slice(0, 500));
+    return { err: json({ error: 'AI tega ni uspel prebrati. Poskusi znova.' }, 502) };
+  }
+}
+
+const n = (v: unknown) => (typeof v === 'number' && isFinite(v) && v >= 0 ? Math.round(v * 10) / 10 : undefined);
+
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 }
@@ -56,43 +105,46 @@ Deno.serve(async (req) => {
   if (limErr) return json({ error: 'Napaka strežnika (omejitev).' }, 500);
   if (!ok) return json({ error: `Danes si porabil vseh ${DAILY_LIMIT} AI analiz. Jutri spet.` }, 429);
 
-  let facts: unknown;
+  let body: any = null;
   try {
-    facts = (await req.json())?.facts;
+    body = await req.json();
   } catch { /* spodaj */ }
+
+  // Način 1: fotografija deklaracije -> podatki o izdelku.
+  if (body?.image) {
+    const img = String(body.image);
+    if (img.length > 6_000_000) return json({ error: 'Slika je prevelika.' }, 413);
+    const mime = /^image\/(jpeg|png|webp|heic|heif)$/.test(body.mime) ? body.mime : 'image/jpeg';
+    const r = await gemini(key, LABEL_SYSTEM, [
+      { inlineData: { mimeType: mime, data: img } },
+      { text: 'Preberi deklaracijo tega izdelka.' },
+    ], LABEL_SCHEMA);
+    if (r.err) return r.err;
+    const j = r.data ?? {};
+    if (!j.found) return json({ error: 'Na fotografiji ni bilo mogoče prebrati deklaracije. Slikaj od bližje in ostro.' }, 422);
+    const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+    const arr = (v: unknown) => (Array.isArray(v) ? v.map(String).map((x) => x.trim()).filter(Boolean).slice(0, 20) : []);
+    return json({
+      name: str(j.name), brand: str(j.brand), quantity: str(j.quantity), ingredients: str(j.ingredients).slice(0, 4000),
+      allergens: arr(j.allergens), traces: arr(j.traces),
+      nutr: { kcal: n(j.kcal), fat: n(j.fat), sat: n(j.sat), carbs: n(j.carbs), sugar: n(j.sugar), fiber: n(j.fiber), protein: n(j.protein), salt: n(j.salt) },
+    });
+  }
+
+  // Način 2: ocena izdelka.
+  const facts = body?.facts;
   if (!facts || typeof facts !== 'object') return json({ error: 'Manjkajo podatki o izdelku.' }, 400);
   const text = JSON.stringify(facts, null, 1).slice(0, 8000);
 
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: SYSTEM }] },
-      contents: [{ role: 'user', parts: [{ text: `Oceni ta izdelek:\n${text}` }] }],
-      generationConfig: { responseMimeType: 'application/json', responseSchema: SCHEMA, temperature: 0.3 },
-    }),
+  const r = await gemini(key, SYSTEM, [{ text: `Oceni ta izdelek:\n${text}` }], SCHEMA);
+  if (r.err) return r.err;
+  const j = r.data ?? {};
+  return json({
+    verdict: ['healthy', 'moderate', 'unhealthy'].includes(j.verdict) ? j.verdict : 'moderate',
+    score: Math.max(0, Math.min(100, Math.round(Number(j.score) || 0))),
+    summary: String(j.summary ?? ''),
+    pros: (Array.isArray(j.pros) ? j.pros : []).slice(0, 4).map(String),
+    cons: (Array.isArray(j.cons) ? j.cons : []).slice(0, 4).map(String),
+    tip: String(j.tip ?? ''),
   });
-
-  if (r.status === 429) return json({ error: 'AI je ta trenutek preobremenjen. Poskusi čez minuto.' }, 503);
-  if (!r.ok) {
-    console.error('Gemini', r.status, await r.text());
-    return json({ error: `AI napaka (${r.status}).` }, 502);
-  }
-
-  const g = await r.json();
-  const out = g?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? '').join('') ?? '';
-  try {
-    const j = JSON.parse(out);
-    return json({
-      verdict: ['healthy', 'moderate', 'unhealthy'].includes(j.verdict) ? j.verdict : 'moderate',
-      score: Math.max(0, Math.min(100, Math.round(Number(j.score) || 0))),
-      summary: String(j.summary ?? ''),
-      pros: (Array.isArray(j.pros) ? j.pros : []).slice(0, 4).map(String),
-      cons: (Array.isArray(j.cons) ? j.cons : []).slice(0, 4).map(String),
-      tip: String(j.tip ?? ''),
-    });
-  } catch {
-    console.error('Gemini parse', out.slice(0, 500));
-    return json({ error: 'AI analize za ta izdelek ni bilo mogoče pripraviti.' }, 502);
-  }
 });
