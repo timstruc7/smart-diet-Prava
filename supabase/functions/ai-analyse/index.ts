@@ -40,11 +40,12 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return json({ error: 'Samo POST.' }, 405);
 
-  const key = Deno.env.get('GEMINI_API_KEY');
+  const key = (Deno.env.get('GEMINI_API_KEY') ?? '').trim();
   if (!key) return json({ error: 'AI analiza na strežniku še ni nastavljena.' }, 500);
 
   // Samo prijavljeni uporabniki aplikacije.
-  const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
+  const anon = Deno.env.get('SUPABASE_ANON_KEY') || req.headers.get('apikey') || '';
+  const sb = createClient(Deno.env.get('SUPABASE_URL')!, anon, {
     global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
   });
   const { data: u } = await sb.auth.getUser();
