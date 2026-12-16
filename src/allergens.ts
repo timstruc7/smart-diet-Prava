@@ -34,21 +34,48 @@ export const wordRe = (w: string, g = '') => {
   return new RegExp(`(^|[^${L}])(${body}${whole ? `)(?![${L}])` : ')'}`, 'i' + g);
 };
 
+// Translations for allergens people often add themselves, so "Čokolada" also matches "chocolate", "kakav", "cocoa" ...
+const SYN: [RegExp, string[]][] = [
+  [/^čokolad|^cokolad/, ['čokolad', 'cokolad', 'chocolat', 'schokolad', 'cioccolat', 'kakav', 'kakao', 'cocoa', 'cacao']],
+  [/^kakav|^kakao/, ['kakav', 'kakao', 'cocoa', 'cacao', 'čokolad', 'chocolat']],
+  [/^jagod/, ['jagod', 'strawberr', 'erdbeer', 'fraise']],
+  [/^kivi/, ['kivi', 'kiwi']],
+  [/^banan/, ['banan']],
+  [/^paradižnik|^paradiznik/, ['paradižnik', 'paradiznik', 'tomat']],
+  [/^med$|^medu/, ['med$', 'medu$', 'medom$', 'honey', 'honig', 'miel']],
+  [/^koruz/, ['koruz', 'corn', 'maize', 'mais']],
+  [/^kokos/, ['kokos', 'coconut', 'coco']],
+  [/^cimet/, ['cimet', 'cinnamon', 'zimt']],
+  [/^vanilij/, ['vanilij', 'vanill', 'vanilla']],
+  [/^kav[ae]$/, ['kava', 'kave', 'coffee', 'kaffee', 'café', 'cafe']],
+  [/^svinin|^svinjin/, ['svinin', 'svinjin', 'svinjsk', 'pork', 'schwein']],
+  [/^želatin|^zelatin/, ['želatin', 'zelatin', 'gelatin']],
+  [/^palm/, ['palm']],
+  [/^sladkor/, ['sladkor', 'sugar', 'zucker', 'sucre', 'glukoz', 'glucose', 'fruktoz', 'fructose', 'saharoz', 'sucrose']],
+  [/^alkohol/, ['alkohol', 'alcohol', 'rum', 'liker', 'liqueur', 'vino', 'wine']],
+];
+
 function wordsFor(a: Allergen): string[] {
   const def = ALLERGENS.find((d) => d.id === a.id);
   if (def) return def.words;
-  return [a.label.trim().toLowerCase()].filter(Boolean);
+  const w = a.label.trim().toLowerCase();
+  if (!w) return [];
+  const syn = SYN.find(([re]) => re.test(w));
+  // Without a known translation, also match other word endings (čokolada / čokoladni / čokolado).
+  return syn ? syn[1] : [w.length > 4 ? w.replace(/[aeiou]$/, '') : w];
 }
+
 
 export function findAllergens(p: Product, mine: Allergen[]): AllergenHit[] {
   const text = p.ingredients.toLowerCase().replace(/_/g, '');
+  const about = `${p.name} ${p.categories}`.toLowerCase(); // e.g. Milka ... Chocolates
   const hits: AllergenHit[] = [];
   for (const a of mine) {
     const def = ALLERGENS.find((d) => d.id === a.id);
     const custom = a.label.trim().toLowerCase();
     const tagMatch = (tags: string[]) =>
       def ? def.tags.some((t) => tags.includes(t)) : tags.some((t) => t.toLowerCase().includes(custom));
-    const inText = wordsFor(a).some((w) => wordRe(w).test(text));
+    const inText = wordsFor(a).some((w) => wordRe(w).test(text) || (!def && wordRe(w).test(about)));
     if (tagMatch(p.allergenTags) || inText) hits.push({ label: a.label, kind: 'contains' });
     else if (tagMatch(p.traceTags)) hits.push({ label: a.label, kind: 'traces' });
   }
