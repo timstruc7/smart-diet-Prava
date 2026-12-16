@@ -35,23 +35,33 @@ const SCHEMA = {
 
 const LABEL_SYSTEM = `Na fotografiji je embalaža živila (deklaracija). Natančno prepiši, kar piše na njej. Ničesar ne izmišljuj: če podatka ni ali ni berljiv, ga izpusti.
 Hranilne vrednosti vrni na 100 g ali 100 ml (če je na embalaži samo na porcijo, preračunaj na 100 g, če je velikost porcije navedena; sicer izpusti). Sol v gramih; če je navedena samo natrij, sol = natrij × 2,5.
+Embalaža ima lahko več jezikov: uporabi slovenski ali angleški del, če ga ni, pa katerega koli. Ime izdelka in znamko poišči kjerkoli na sliki.
 Sestavine prepiši v izvirnem jeziku, kot so na embalaži (raje slovensko, če je na voljo). Alergene naštej v slovenščini (npr. gluten, mleko, jajca, oreščki, soja).
-found = false, če na sliki ni deklaracije živila.`;
+found = false, če na sliki ni embalaže živila. Če je na sliki samo sprednja stran, vrni, kar se vidi (ime, znamka, količina), ostalo pusti prazno.`;
 
-const NUM = { type: 'NUMBER' };
+const NUM = { type: 'NUMBER', nullable: true };
+const LABEL_FIELDS = ['found', 'name', 'brand', 'quantity', 'ingredients', 'allergens', 'traces', 'kcal', 'fat', 'sat', 'carbs', 'sugar', 'fiber', 'protein', 'salt'];
 const LABEL_SCHEMA = {
   type: 'OBJECT',
   properties: {
     found: { type: 'BOOLEAN' },
-    name: { type: 'STRING' },
-    brand: { type: 'STRING' },
-    quantity: { type: 'STRING' },
-    ingredients: { type: 'STRING' },
+    name: { type: 'STRING', description: 'Ime izdelka, kot piše na embalaži; prazno, če ni vidno' },
+    brand: { type: 'STRING', description: 'Znamka; prazno, če ni vidna' },
+    quantity: { type: 'STRING', description: 'Neto količina, npr. 330 ml; prazno, če ni vidna' },
+    ingredients: { type: 'STRING', description: 'Celoten seznam sestavin; prazno, če ni viden' },
     allergens: { type: 'ARRAY', items: { type: 'STRING' } },
     traces: { type: 'ARRAY', items: { type: 'STRING' } },
-    kcal: NUM, fat: NUM, sat: NUM, carbs: NUM, sugar: NUM, fiber: NUM, protein: NUM, salt: NUM,
+    kcal: { ...NUM, description: 'Energija v kcal na 100 g/ml' },
+    fat: { ...NUM, description: 'Maščobe g na 100 g/ml' },
+    sat: { ...NUM, description: 'Nasičene maščobe g na 100 g/ml' },
+    carbs: { ...NUM, description: 'Ogljikovi hidrati g na 100 g/ml' },
+    sugar: { ...NUM, description: 'Sladkorji g na 100 g/ml' },
+    fiber: { ...NUM, description: 'Vlaknine g na 100 g/ml' },
+    protein: { ...NUM, description: 'Beljakovine g na 100 g/ml' },
+    salt: { ...NUM, description: 'Sol g na 100 g/ml' },
   },
-  required: ['found'],
+  required: LABEL_FIELDS,
+  propertyOrdering: LABEL_FIELDS,
 };
 
 async function gemini(key: string, system: string, parts: unknown[], schema: unknown) {
@@ -121,6 +131,7 @@ Deno.serve(async (req) => {
     ], LABEL_SCHEMA);
     if (r.err) return r.err;
     const j = r.data ?? {};
+    console.log('label', JSON.stringify(j).slice(0, 800));
     if (!j.found) return json({ error: 'Na fotografiji ni bilo mogoče prebrati deklaracije. Slikaj od bližje in ostro.' }, 422);
     const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
     const arr = (v: unknown) => (Array.isArray(v) ? v.map(String).map((x) => x.trim()).filter(Boolean).slice(0, 20) : []);

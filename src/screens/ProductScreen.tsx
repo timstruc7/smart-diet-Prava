@@ -10,7 +10,7 @@ import { useApp } from '../store';
 import { findAllergens, highlightWords, tagLabel, wordRe } from '../allergens';
 import { level, VERDICT } from '../analysis';
 import { putShared } from '../cloud';
-import { aiAnalyse, aiErrorMessage, mergeLabel, readLabel } from '../ai';
+import { aiAnalyse, aiErrorMessage, labelHasData, mergeLabel, readLabel } from '../ai';
 import { canPhoto, pickPhoto, toJpegBase64 } from '../photo';
 import { sanitize } from '../off';
 import type { Level, Product, ScanRecord } from '../types';
@@ -64,10 +64,12 @@ export function ProductScreen({ rec: initial, onBack, onProfile }: { rec: ScanRe
     if (!f) return;
     setLblBusy(true);
     try {
-      const merged = mergeLabel(p, await readLabel(await toJpegBase64(f)));
+      const l = await readLabel(await toJpegBase64(f));
+      const merged = mergeLabel(p, l);
       updateProduct(merged);
       putShared(merged).catch(() => {});
       runAi(merged);
+      if (!labelHasData(l)) setLblErr('Na tej sliki ni sestavin ne tabele hranilnih vrednosti. Slikaj še zadnjo stran embalaže, od blizu in ostro.');
     } catch (e) {
       setLblErr(aiErrorMessage(e));
     } finally {

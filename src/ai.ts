@@ -50,11 +50,18 @@ interface Label {
 }
 
 // Photo of the package label -> what is printed on it (read by AI on the server).
-export function readLabel(jpegBase64: string): Promise<Label> {
-  return call<Label>({ image: jpegBase64, mime: 'image/jpeg' });
+export type { Label };
+export async function readLabel(jpegBase64: string): Promise<Label> {
+  const l = await call<Label>({ image: jpegBase64, mime: 'image/jpeg' });
+  return { ...l, nutr: l.nutr ?? {}, allergens: l.allergens ?? [], traces: l.traces ?? [] };
 }
 
 // Fill the gaps in a product with what was read from the label. The label wins over values the database got wrong.
+// Did the photo give us anything beyond the name? (Used to ask for a photo of the back.)
+export function labelHasData(l: Label): boolean {
+  return !!l.ingredients || Object.values(l.nutr ?? {}).some((v) => typeof v === 'number');
+}
+
 export function mergeLabel(p: Product, l: Label): Product {
   const nutr: Nutrition = { ...p.nutr };
   (Object.keys(l.nutr) as (keyof Nutrition)[]).forEach((k) => {
@@ -70,7 +77,8 @@ export function mergeLabel(p: Product, l: Label): Product {
     allergenTags: p.allergenTags.length ? p.allergenTags : [...new Set(l.allergens.map(nameToTag))],
     traceTags: p.traceTags.length ? p.traceTags : [...new Set(l.traces.map(nameToTag))],
     nutr,
-    fromLabel: true,
+    isDrink: p.isDrink || /\b\d+([.,]\d+)?\s*(ml|cl|dl|l)\b/i.test(l.quantity || p.quantity),
+    fromLabel: p.fromLabel || labelHasData(l),
     notes: undefined,
   };
   return sanitize(merged);
