@@ -27,7 +27,10 @@ export interface Product {
   nova?: number;
   isDrink: boolean;
   categories: string;
-  notes?: string[]; // e.g. values from the database that look wrong and were left out
+  notes?: string[]; // legacy, no longer shown
+  suspect?: Nutrition; // database values that looked wrong and were left out (passed to AI to correct)
+  ingredientsSl?: string; // ingredients translated to Slovene by AI
+  nutrByAi?: boolean; // nutrition values corrected / completed by AI
   fromLabel?: boolean; // filled in from a photo of the label
   source?: string; // where the data came from, shown under the product
 }
@@ -49,6 +52,10 @@ export interface AiResult {
   pros: string[];
   cons: string[];
   tip: string;
+  nutr?: { [K in keyof Nutrition]?: number | null };
+  nutrFixed?: boolean;
+  ingredientsSl?: string;
+  myAllergens?: string[];
 }
 
 export interface Allergen {

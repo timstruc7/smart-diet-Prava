@@ -1,5 +1,5 @@
 import { getShared } from './cloud';
-import type { Product } from './types';
+import type { AiResult, Nutrition, Product } from './types';
 
 // Open Food Facts – free, open product database (3M+ products, strong EU / Slovenian coverage).
 const BASE = 'https://world.openfoodfacts.org';
@@ -21,19 +21,31 @@ const SALTY = /salt|sol\b|soli|spice|seasoning|condiment|bouillon|broth|stock|so
 // Open Food Facts is edited by volunteers; drop values that cannot be right (e.g. 22 g salt in a yoghurt).
 export function sanitize(p: Product): Product {
   const nu = { ...p.nutr };
-  const notes: string[] = [];
-  const fmt = (v: number) => String(v).replace('.', ',');
-  const drop = (k: keyof typeof nu, label: string) => {
-    notes.push(`Vrednost »${label}« v bazi (${fmt(nu[k]!)} g) je verjetno napačna, zato je ne upoštevamo.`);
-    nu[k] = undefined;
-  };
-  (['fat', 'carbs', 'protein', 'sugar', 'sat', 'fiber'] as const).forEach((k) => {
-    if (nu[k] !== undefined && nu[k]! > 100) drop(k, { fat: 'maščobe', carbs: 'ogljikovi hidrati', protein: 'beljakovine', sugar: 'sladkorji', sat: 'nasičene maščobe', fiber: 'vlaknine' }[k]);
-  });
-  if (nu.sugar !== undefined && nu.carbs !== undefined && nu.sugar > nu.carbs + 0.5) drop('sugar', 'sladkorji');
-  if (nu.sat !== undefined && nu.fat !== undefined && nu.sat > nu.fat + 0.5) drop('sat', 'nasičene maščobe');
-  if (nu.salt !== undefined && (nu.salt > 100 || (nu.salt > 8 && !SALTY.test(`${p.name} ${p.categories}`)))) drop('salt', 'sol');
-  return { ...p, nutr: nu, notes: notes.length ? notes : undefined };
+  const suspect: Nutrition = {};
+  const drop = (k: keyof Nutrition) => { suspect[k] = nu[k]; nu[k] = undefined; };
+  (['fat', 'carbs', 'protein', 'sugar', 'sat', 'fiber'] as const).forEach((k) => { if (nu[k] !== undefined && nu[k]! > 100) drop(k); });
+  if (nu.sugar !== undefined && nu.carbs !== undefined && nu.sugar > nu.carbs + 0.5) drop('sugar');
+  if (nu.sat !== undefined && nu.fat !== undefined && nu.sat > nu.fat + 0.5) drop('sat');
+  if (nu.salt !== undefined && (nu.salt > 100 || (nu.salt > 8 && !SALTY.test(`${p.name} ${p.categories}`)))) drop('salt');
+  const has = Object.keys(suspect).length > 0;
+  return { ...p, nutr: nu, notes: undefined, suspect: has ? { ...(p.suspect ?? {}), ...suspect } : p.suspect };
+}
+
+// Apply what the AI corrected: fixed nutrition values and the Slovene ingredient list.
+export function applyAi(p: Product, ai: AiResult): Product {
+  let out = p;
+  if (ai.nutr) {
+    const nu: Nutrition = { ...p.nutr };
+    let changed = false;
+    (Object.keys(ai.nutr) as (keyof Nutrition)[]).forEach((k) => {
+      const v = ai.nutr![k];
+      if (typeof v !== 'number') return;
+      if (nu[k] === undefined || (ai.nutrFixed && Math.abs(nu[k]! - v) > 0.05)) { nu[k] = k === 'kcal' ? Math.round(v) : v; changed = true; }
+    });
+    if (changed) out = { ...out, nutr: nu, nutrByAi: true };
+  }
+  if (ai.ingredientsSl && ai.ingredientsSl !== p.ingredients) out = { ...out, ingredientsSl: ai.ingredientsSl };
+  return out;
 }
 
 export function toProduct(p: any): Product {

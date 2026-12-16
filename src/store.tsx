@@ -19,7 +19,7 @@ interface Ctx {
   setAllergens: (a: Allergen[]) => Promise<void>;
   addScan: (p: Product) => ScanRecord;
   updateProduct: (p: Product) => ScanRecord;
-  setAi: (code: string, ai: AiResult) => void;
+  setAi: (code: string, ai: AiResult, product?: Product) => void;
   toggleSaved: (r: ScanRecord) => void;
   isSaved: (code: string) => boolean;
   removeHistory: (code: string) => void;
@@ -140,8 +140,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setSaved(up);
       return rec;
     },
-    setAi(code, ai) {
-      const up = (l: ScanRecord[]) => l.map((x) => (x.product.code === code ? { ...x, ai } : x));
+    setAi(code, ai, product) {
+      // The AI may also correct the product data; keep the score from the corrected data in sync.
+      const up = (l: ScanRecord[]) => l.map((x) => (x.product.code === code
+        ? (product ? { ...x, ai, product, analysis: analyse(product) } : { ...x, ai })
+        : x));
       setHistory(up);
       setSaved(up);
     },

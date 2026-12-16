@@ -14,6 +14,8 @@ export async function aiAnalyse(p: Product, mine: Allergen[]): Promise<AiResult>
     kategorije: p.categories.slice(0, 200),
     pijaca: p.isDrink,
     na_100: p.nutr,
+    porcija: p.serving ?? 'ni podatka',
+    sumljive_vrednosti: p.suspect ?? {},
     sestavine: p.ingredients.slice(0, 2500) || 'ni podatka',
     alergeni_na_deklaraciji: p.allergenTags,
     sledi: p.traceTags,
@@ -79,7 +81,6 @@ export function mergeLabel(p: Product, l: Label): Product {
     nutr,
     isDrink: p.isDrink || /\b\d+([.,]\d+)?\s*(ml|cl|dl|l)\b/i.test(l.quantity || p.quantity),
     fromLabel: p.fromLabel || labelHasData(l),
-    notes: undefined,
   };
   return sanitize(merged);
 }

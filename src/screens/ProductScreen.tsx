@@ -10,7 +10,7 @@ import { useApp } from '../store';
 import { findAllergens, highlightWords, tagLabel, wordRe } from '../allergens';
 import { level, VERDICT } from '../analysis';
 import { aiAnalyse, aiErrorMessage } from '../ai';
-import { sanitize } from '../off';
+import { applyAi, sanitize } from '../off';
 import type { Level, Product, ScanRecord } from '../types';
 
 export function ProductScreen({ rec: initial, onBack, onProfile }: { rec: ScanRecord; onBack: () => void; onProfile: () => void }) {
@@ -20,7 +20,17 @@ export function ProductScreen({ rec: initial, onBack, onProfile }: { rec: ScanRe
   const rec = history.find((x) => x.product.code === code) ?? saved.find((x) => x.product.code === code) ?? initial;
   const p = rec.product;
   const mine = allergens ?? [];
-  const hits = useMemo(() => findAllergens(p, mine), [p, mine]);
+  const ingText = p.ingredientsSl || p.ingredients;
+  const hits = useMemo(() => {
+    const h = findAllergens({ ...p, ingredients: [p.ingredientsSl, p.ingredients].filter(Boolean).join(' \n ') }, mine);
+    // Also trust the AI, which knows e.g. that Milka is chocolate even when the ingredient list is missing.
+    for (const a of rec.ai?.myAllergens ?? []) {
+      const ex = h.find((x) => x.label.toLowerCase() === a.toLowerCase());
+      if (ex) ex.kind = 'contains';
+      else h.push({ label: mine.find((m) => m.label.toLowerCase() === a.toLowerCase())?.label ?? a, kind: 'contains' });
+    }
+    return h;
+  }, [p, mine, rec.ai]);
   const contains = hits.filter((h) => h.kind === 'contains');
   const traces = hits.filter((h) => h.kind === 'traces');
   const [aiBusy, setAiBusy] = useState(false);
@@ -31,7 +41,10 @@ export function ProductScreen({ rec: initial, onBack, onProfile }: { rec: ScanRe
     setAiBusy(true);
     setAiErr('');
     try {
-      setAi(code, await aiAnalyse(prod ?? p, mine));
+      const base = prod ?? p;
+      const res = await aiAnalyse(base, mine);
+      const fixed = applyAi(base, res);
+      setAi(code, res, fixed !== base ? fixed : undefined);
     } catch (e) {
       setAiErr(aiErrorMessage(e));
     } finally {
@@ -41,13 +54,14 @@ export function ProductScreen({ rec: initial, onBack, onProfile }: { rec: ScanRe
 
   useEffect(() => {
     // Older scans may still carry obviously wrong database values: clean them up once.
-    const clean = p.fromLabel ? p : sanitize(p);
-    if (clean.notes?.length && !p.notes?.length) {
+    const clean = p.fromLabel || p.nutrByAi ? p : sanitize(p);
+    if ((clean.suspect && !p.suspect) || (p.notes?.length && !p.nutrByAi)) {
       updateProduct(clean);
       runAi(clean);
       return;
     }
-    if (!rec.ai) runAi();
+    // No AI result yet, or one from before the AI also fixed data and translated ingredients.
+    if (!rec.ai || rec.ai.nutr === undefined) runAi();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code]);
 
@@ -96,7 +110,7 @@ export function ProductScreen({ rec: initial, onBack, onProfile }: { rec: ScanRe
               </Text>
             </View>
           )}
-          {mine.length > 0 && hits.length === 0 && p.ingredients !== '' && (
+          {mine.length > 0 && hits.length === 0 && ingText !== '' && (
             <View style={[st.traces, { backgroundColor: C.mint }]}>
               <Icon name="shield" color={C.ink} size={22} stroke={2.6} />
               <Text style={{ flex: 1, fontFamily: F.b, fontSize: 15, color: C.ink }}>Ne vsebuje tvojih alergenov</Text>
@@ -142,7 +156,8 @@ export function ProductScreen({ rec: initial, onBack, onProfile }: { rec: ScanRe
           {/* ingredients */}
           <Card style={{ gap: 12 }}>
             <Text style={st.h2}>Sestavine</Text>
-            {p.ingredients ? <Ingredients text={p.ingredients} words={highlightWords(mine)} /> : <Text style={st.body}>Sestavine za ta izdelek niso navedene v bazi.</Text>}
+            {ingText ? <Ingredients text={ingText} words={highlightWords(mine)} /> : <Text style={st.body}>{aiBusy ? 'AI išče sestavine …' : 'Sestavine za ta izdelek niso znane.'}</Text>}
+            {!!p.ingredientsSl && <Text style={{ fontFamily: F.r, fontSize: 13, color: C.mute }}>Prevod v slovenščino: AI</Text>}
             {p.allergenTags.length > 0 && <TagRow title="Alergeni na deklaraciji" tags={p.allergenTags.map(tagLabel)} />}
             {p.traceTags.length > 0 && <TagRow title="Sledi" tags={p.traceTags.map(tagLabel)} />}
             {p.additives.length > 0 && <TagRow title="Aditivi" tags={p.additives} />}
@@ -267,12 +282,7 @@ function Nutrition({ p }: { p: Product }) {
         </View>
       ))}
       {p.serving && <Text style={{ fontFamily: F.r, fontSize: 13, color: C.mute, marginTop: 6 }}>Velikost porcije: {p.serving}</Text>}
-      {p.notes?.map((t) => (
-        <View key={t} style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start', marginTop: 8, backgroundColor: C.butter, borderWidth: 2, borderColor: C.ink, borderRadius: 10, padding: 10 }}>
-          <Icon name="alert" size={18} color={C.ink} stroke={2.6} />
-          <Text style={{ flex: 1, fontFamily: F.m, fontSize: 13, color: C.ink, lineHeight: 18 }}>{t}</Text>
-        </View>
-      ))}
+      {p.nutrByAi && <Text style={{ fontFamily: F.r, fontSize: 13, color: C.mute, marginTop: 6 }}>Manjkajoče ali napačne vrednosti iz baze je popravil AI.</Text>}
       {p.fromLabel && <Text style={{ fontFamily: F.r, fontSize: 13, color: C.mute, marginTop: 6 }}>Dopolnjeno s fotografije deklaracije.</Text>}
     </Card>
   );

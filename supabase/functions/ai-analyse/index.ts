@@ -16,21 +16,39 @@ const cors = {
 const SYSTEM = `Si klinični dietetik v aplikaciji Smart Diet. Oceni, kako zdravo je živilo, na podlagi deklaracije (hranilne vrednosti na 100 g/ml, sestavine, aditivi, Nutri-Score, NOVA).
 Piši v slovenščini, jedrnato in razumljivo za navadnega kupca. Bodi pošten: ne pretiravaj ne v pohvali ne v grajanju.
 Upoštevaj vrsto živila (npr. olivno olje ali oreščki so kalorični, a hranljivi). Če podatkov manjka, to omeni in oceni previdno.
-Če izdelek vsebuje uporabnikov alergen, to omeni v povzetku in med slabostmi. Ne postavljaj medicinskih diagnoz.
-Vrni: verdict (healthy, moderate ali unhealthy), score 0–100 (višje je bolj zdravo), summary (2–3 stavki), pros in cons (vsak največ 4 kratke točke), tip (en praktičen nasvet, npr. bolj zdrava alternativa ali velikost porcije).`;
+Ne postavljaj medicinskih diagnoz.
 
+Podatki prihajajo iz prostovoljne baze in so lahko napačni (npr. vrednosti na porcijo namesto na 100 g, zamenjana polja, sumljive_vrednosti).
+- nutr: vrni hranilne vrednosti na 100 g/ml. Pravilne vrednosti iz baze ohrani. Napačne ali manjkajoče popravi s tem, kar zanesljivo veš o tem izdelku ali o enakih izdelkih te vrste (npr. mlečna čokolada z lešniki). Preveri, ali se energija ujema z makrohranili (9·maščobe + 4·ogljikovi hidrati + 4·beljakovine). Če vrednosti ne veš zanesljivo, vrni null.
+- nutr_fixed: true, če si katero vrednost spremenil ali dodal.
+- ingredients_sl: seznam sestavin v slovenščini. Prevedi sestavine iz baze; če so nesmiselne (npr. besedilo tabele) ali manjkajo, napiši sestavine tega izdelka, če jih zanesljivo poznaš, sicer prazno.
+- my_allergens: kateri od alergeni_uporabnika (točno tako zapisani) so v izdelku. Upoštevaj tudi ime, vrsto izdelka in splošno znanje (npr. Milka čokolada vsebuje čokolado, mleko in lešnike).
+Če izdelek vsebuje uporabnikov alergen, to omeni v povzetku in med slabostmi.`;
+
+const NUMN = { type: 'NUMBER', nullable: true };
+const NUTR_KEYS = ['kcal', 'fat', 'sat', 'carbs', 'sugar', 'fiber', 'protein', 'salt'];
+const FIELDS = ['verdict', 'score', 'summary', 'pros', 'cons', 'tip', 'nutr', 'nutr_fixed', 'ingredients_sl', 'my_allergens'];
 const SCHEMA = {
   type: 'OBJECT',
   properties: {
     verdict: { type: 'STRING', enum: ['healthy', 'moderate', 'unhealthy'] },
-    score: { type: 'INTEGER' },
-    summary: { type: 'STRING' },
-    pros: { type: 'ARRAY', items: { type: 'STRING' } },
-    cons: { type: 'ARRAY', items: { type: 'STRING' } },
-    tip: { type: 'STRING' },
+    score: { type: 'INTEGER', description: '0–100, višje je bolj zdravo' },
+    summary: { type: 'STRING', description: '2–3 stavki' },
+    pros: { type: 'ARRAY', items: { type: 'STRING' }, description: 'največ 4 kratke točke' },
+    cons: { type: 'ARRAY', items: { type: 'STRING' }, description: 'največ 4 kratke točke' },
+    tip: { type: 'STRING', description: 'en praktičen nasvet' },
+    nutr: {
+      type: 'OBJECT',
+      properties: Object.fromEntries(NUTR_KEYS.map((k) => [k, NUMN])),
+      required: NUTR_KEYS,
+      propertyOrdering: NUTR_KEYS,
+    },
+    nutr_fixed: { type: 'BOOLEAN' },
+    ingredients_sl: { type: 'STRING' },
+    my_allergens: { type: 'ARRAY', items: { type: 'STRING' } },
   },
-  required: ['verdict', 'score', 'summary', 'pros', 'cons', 'tip'],
-  propertyOrdering: ['verdict', 'score', 'summary', 'pros', 'cons', 'tip'],
+  required: FIELDS,
+  propertyOrdering: FIELDS,
 };
 
 const LABEL_SYSTEM = `Na fotografiji je embalaža živila (deklaracija). Natančno prepiši, kar piše na njej. Ničesar ne izmišljuj: če podatka ni ali ni berljiv, ga izpusti.
@@ -150,6 +168,8 @@ Deno.serve(async (req) => {
   const r = await gemini(key, SYSTEM, [{ text: `Oceni ta izdelek:\n${text}` }], SCHEMA);
   if (r.err) return r.err;
   const j = r.data ?? {};
+  const nu = j.nutr && typeof j.nutr === 'object' ? j.nutr : {};
+  const mine: string[] = Array.isArray((facts as any).alergeni_uporabnika) ? (facts as any).alergeni_uporabnika : [];
   return json({
     verdict: ['healthy', 'moderate', 'unhealthy'].includes(j.verdict) ? j.verdict : 'moderate',
     score: Math.max(0, Math.min(100, Math.round(Number(j.score) || 0))),
@@ -157,5 +177,9 @@ Deno.serve(async (req) => {
     pros: (Array.isArray(j.pros) ? j.pros : []).slice(0, 4).map(String),
     cons: (Array.isArray(j.cons) ? j.cons : []).slice(0, 4).map(String),
     tip: String(j.tip ?? ''),
+    nutr: Object.fromEntries(NUTR_KEYS.map((k) => [k, n(nu[k]) ?? null])),
+    nutrFixed: !!j.nutr_fixed,
+    ingredientsSl: String(j.ingredients_sl ?? '').trim().slice(0, 4000),
+    myAllergens: (Array.isArray(j.my_allergens) ? j.my_allergens.map(String) : []).filter((a: string) => mine.some((m) => m.toLowerCase() === a.toLowerCase())),
   });
 });
