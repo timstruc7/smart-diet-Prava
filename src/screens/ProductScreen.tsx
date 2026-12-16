@@ -14,7 +14,7 @@ import type { Level, Product, ScanRecord } from '../types';
 
 export function ProductScreen({ rec: initial, onBack, onProfile }: { rec: ScanRecord; onBack: () => void; onProfile: () => void }) {
   const ins = useSafeAreaInsets();
-  const { history, saved, allergens, apiKey, setAi, toggleSaved, isSaved } = useApp();
+  const { history, saved, allergens, setAi, toggleSaved, isSaved } = useApp();
   const code = initial.product.code;
   const rec = history.find((x) => x.product.code === code) ?? saved.find((x) => x.product.code === code) ?? initial;
   const p = rec.product;
@@ -27,22 +27,21 @@ export function ProductScreen({ rec: initial, onBack, onProfile }: { rec: ScanRe
   const on = isSaved(code);
 
   const runAi = useCallback(async () => {
-    if (!apiKey) return;
     setAiBusy(true);
     setAiErr('');
     try {
-      setAi(code, await aiAnalyse(apiKey, p, mine));
+      setAi(code, await aiAnalyse(p, mine));
     } catch (e) {
       setAiErr(aiErrorMessage(e));
     } finally {
       setAiBusy(false);
     }
-  }, [apiKey, code, p, mine, setAi]);
+  }, [code, p, mine, setAi]);
 
   useEffect(() => {
-    if (apiKey && !rec.ai) runAi();
+    if (!rec.ai) runAi();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [code, apiKey]);
+  }, [code]);
 
   const ai = rec.ai;
   const score = ai?.score ?? rec.analysis.score;
@@ -109,7 +108,7 @@ export function ProductScreen({ rec: initial, onBack, onProfile }: { rec: ScanRe
           </Card>
 
           {/* AI */}
-          <AiCard rec={rec} busy={aiBusy} err={aiErr} hasKey={!!apiKey} onRetry={runAi} onProfile={onProfile} />
+          <AiCard rec={rec} busy={aiBusy} err={aiErr} onRetry={runAi} />
 
           {/* pros / cons */}
           {(rec.analysis.pros.length > 0 || rec.analysis.cons.length > 0) && (
@@ -165,7 +164,7 @@ export function ProductScreen({ rec: initial, onBack, onProfile }: { rec: ScanRe
   );
 }
 
-function AiCard({ rec, busy, err, hasKey, onRetry, onProfile }: { rec: ScanRecord; busy: boolean; err: string; hasKey: boolean; onRetry: () => void; onProfile: () => void }) {
+function AiCard({ rec, busy, err, onRetry }: { rec: ScanRecord; busy: boolean; err: string; onRetry: () => void }) {
   const head = (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
       <View style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-8deg' }] }}>
@@ -174,17 +173,6 @@ function AiCard({ rec, busy, err, hasKey, onRetry, onProfile }: { rec: ScanRecor
       <Text style={st.h2}>AI analiza</Text>
     </View>
   );
-  if (!hasKey) {
-    return (
-      <Pressable onPress={onProfile}>
-        <Card style={{ gap: 8, backgroundColor: C.lilac }}>
-          {head}
-          <Text style={[st.body, { color: C.ink }]}>Vklopi AI analizo v profilu in dobi oceno dietetika, povzetek in nasvet za vsak izdelek.</Text>
-          <Text style={{ fontFamily: F.d, color: C.ink, fontSize: 14, textDecorationLine: 'underline' }}>Vklopi AI →</Text>
-        </Card>
-      </Pressable>
-    );
-  }
   if (busy) {
     return (
       <Card style={{ gap: 10, backgroundColor: C.lilac }}>

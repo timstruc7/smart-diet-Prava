@@ -1,5 +1,4 @@
-import { useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, IconName } from '../components/Icon';
 import { Button, H, Sub } from '../components/UI';
@@ -8,19 +7,10 @@ import { useApp } from '../store';
 
 export function ProfileScreen({ onAllergens }: { onAllergens: () => void }) {
   const ins = useSafeAreaInsets();
-  const { user, allergens, history, saved, apiKey, setApiKey, signOut } = useApp();
-  const [key, setKey] = useState('');
-  const [msg, setMsg] = useState('');
+  const { user, allergens, history, saved, signOut } = useApp();
   if (!user) return null;
   const until = new Date(user.expires).toLocaleDateString('sl-SI', { day: 'numeric', month: 'long', year: 'numeric' });
   const days = Math.max(0, Math.ceil((user.expires - Date.now()) / 86400000));
-
-  async function saveKey() {
-    if (!key.trim().startsWith('sk-ant-')) return setMsg('Ključ se začne z »sk-ant-«.');
-    await setApiKey(key);
-    setKey('');
-    setMsg('AI analiza je vklopljena.');
-  }
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: C.bg }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: ins.top + 12, paddingHorizontal: 20, paddingBottom: 130, gap: 20 }}>
@@ -54,23 +44,13 @@ export function ProfileScreen({ onAllergens }: { onAllergens: () => void }) {
             <Icon name="sparkle" color={C.lime} size={18} />
           </View>
           <Text style={{ flex: 1, fontFamily: F.x, fontSize: 15, color: C.ink }}>AI analiza</Text>
-          <View style={{ backgroundColor: apiKey ? C.lime : C.white, borderWidth: 2, borderColor: C.ink, borderRadius: 10, paddingHorizontal: 10, height: 26, justifyContent: 'center', transform: [{ rotate: '3deg' }] }}>
-            <Text style={{ fontFamily: F.b, fontSize: 12, color: C.ink }}>{apiKey ? 'Vklopljeno' : 'Izklopljeno'}</Text>
+          <View style={{ backgroundColor: C.lime, borderWidth: 2, borderColor: C.ink, borderRadius: 10, paddingHorizontal: 10, height: 26, justifyContent: 'center', transform: [{ rotate: '3deg' }] }}>
+            <Text style={{ fontFamily: F.b, fontSize: 12, color: C.ink }}>Vklopljeno</Text>
           </View>
         </View>
         <Sub>
-          Z AI dobiš oceno dietetika, povzetek in nasvet za vsak izdelek. Uporablja Claude. Vpiši svoj Anthropic API ključ (console.anthropic.com). Ključ ostane šifriran samo na tem telefonu.
+          Za vsak izdelek dobiš oceno dietetika, povzetek in nasvet. Vključeno v aplikacijo, nič ni treba nastavljati.
         </Sub>
-        {apiKey ? (
-          <Button title="Odstrani ključ" kind="danger" icon="trash" onPress={async () => { await setApiKey(''); setMsg(''); }} />
-        ) : (
-          <>
-            <TextInput value={key} onChangeText={setKey} placeholder="sk-ant-…" placeholderTextColor={C.mute} autoCapitalize="none" autoCorrect={false} secureTextEntry
-              style={{ height: 52, borderRadius: R.sm + 2, backgroundColor: C.white, paddingHorizontal: 16, fontFamily: F.m, fontSize: 16, color: C.ink, borderWidth: 2.5, borderColor: C.ink }} />
-            <Button title="Vklopi AI" icon="key" onPress={saveKey} disabled={!key.trim()} />
-          </>
-        )}
-        {!!msg && <Text style={{ fontFamily: F.m, fontSize: 14, color: msg.startsWith('AI') ? C.ink : C.red }}>{msg}</Text>}
       </View>
 
       <Button title="Odjava" kind="soft" icon="logout" onPress={signOut} />
