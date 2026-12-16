@@ -26,7 +26,14 @@ export function ScannerScreen({ onClose, onFound, onSearch }: {
   const [st, setSt] = useState<State>({ k: 'scan' });
   const [manual, setManual] = useState(false);
   const [code, setCode] = useState('');
+  const [camErr, setCamErr] = useState(false);
   const busy = useRef(false);
+  const web = Platform.OS === 'web';
+
+  // Native: ask for the camera straight away instead of showing a button first.
+  useEffect(() => {
+    if (!web && perm && !perm.granted && perm.canAskAgain) ask();
+  }, [web, perm, ask]);
   const line = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -99,9 +106,10 @@ export function ScannerScreen({ onClose, onFound, onSearch }: {
 
   const again = () => { busy.current = false; setSt({ k: 'scan' }); };
 
-  if (!perm) return <View style={{ flex: 1, backgroundColor: '#000' }} />;
+  // In the browser the camera starts at once; the browser itself asks for access only if it needs to.
+  if (!web && !perm) return <View style={{ flex: 1, backgroundColor: '#000' }} />;
 
-  if (!perm.granted) {
+  if (camErr || (!web && !perm!.granted)) {
     return (
       <View style={{ flex: 1, backgroundColor: C.bg, padding: 28, paddingTop: ins.top + 16, gap: 18 }}>
         <Pressable onPress={onClose} style={s.softBtn}><Icon name="close" stroke={2.8} /></Pressable>
@@ -111,7 +119,8 @@ export function ScannerScreen({ onClose, onFound, onSearch }: {
           </View>
           <H>Dovoli dostop do kamere</H>
           <Sub>Kamero potrebujemo samo za branje črtnih kod na izdelkih. Slike se ne shranjujejo.</Sub>
-          <Button title="Dovoli kamero" onPress={ask} style={{ marginTop: 10 }} />
+          {web && <Sub>Če si dostop zavrnil: na iPhonu odpri Nastavitve → Aplikacije → Safari → Kamera in izberi »Dovoli«.</Sub>}
+          <Button title="Dovoli kamero" onPress={async () => { setCamErr(false); if (!web) await ask(); }} style={{ marginTop: 10 }} />
           <Button title="Vpiši kodo ročno" kind="soft" icon="keyboard" onPress={() => { setManual(true); }} />
         </View>
         {manual && <ManualSheet code={code} setCode={setCode} onClose={() => setManual(false)} onGo={() => lookup(code)} bottom={ins.bottom} />}
@@ -129,6 +138,7 @@ export function ScannerScreen({ onClose, onFound, onSearch }: {
         enableTorch={torch}
         autofocus="on"
         barcodeScannerSettings={{ barcodeTypes: ALL }}
+        onMountError={() => setCamErr(true)}
         onBarcodeScanned={st.k === 'scan' && !manual ? onScan : undefined}
       />
       {/* dimmed frame */}
