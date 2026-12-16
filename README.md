@@ -33,13 +33,31 @@ npx expo start
 
 4. S telefonom skeniraj QR kodo, ki se izpiše (iPhone: s kamero, Android: v Expo Go). Telefon in računalnik morata biti v istem omrežju Wi-Fi.
 
+## Namestitev na iPhone (brez Expo Go)
+
+Aplikacija deluje tudi kot spletna aplikacija, ki si jo dodaš na domači zaslon. Odpre se čez cel zaslon, z lastno ikono in brez Safarijeve vrstice. Ob vsakem pushu na `main` jo GitHub Actions zgradi in objavi na GitHub Pages (`.github/workflows/pages.yml`).
+
+Enkratna nastavitev na GitHubu:
+
+1. **Settings → Pages → Build and deployment → Source: GitHub Actions.**
+2. Brezplačen GitHub račun objavlja Pages samo iz **javnih** repozitorijev: *Settings → General → Danger Zone → Change visibility → Public*. V kodi ni gesel ali ključev, AI ključ vpiše vsak uporabnik sam v aplikaciji. Druga možnost je GitHub Pro, s katerim repozitorij ostane privaten.
+3. V zavihku **Actions** zaženi »Objavi spletno aplikacijo« (ali naredi push). Ko se konča, je aplikacija na `https://timstruc7.github.io/smart-diet-Prava/`.
+
+Na iPhonu:
+
+1. Naslov odpri v **Safariju**.
+2. Tapni **Deli** (kvadrat s puščico) → **Dodaj na začetni zaslon** → **Dodaj**.
+3. Smart Diet odpri z ikone na domačem zaslonu in dovoli dostop do kamere.
+
+Omejitve spletne različice: svetilke ni mogoče prižgati, podatki (račun, zgodovina, shranjeni) pa so shranjeni v tem brskalniku na tem telefonu.
+
 ## Prava aplikacija (APK / App Store)
 
 ```bash
 npx eas-cli@latest build --platform android --profile preview
 ```
 
-Za iOS je potreben Apple Developer račun: `npx eas-cli@latest build --platform ios`.
+Za pravo iOS aplikacijo (App Store ali TestFlight) je potreben Apple Developer račun (99 $/leto): `npx eas-cli@latest build --platform ios`.
 
 ## Zgradba
 

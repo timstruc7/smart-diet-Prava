@@ -112,16 +112,17 @@ export function ScannerScreen({ onClose, onFound, onSearch }: {
       <View style={[s.top, { paddingTop: ins.top + 10 }]}>
         <Pressable onPress={onClose} style={s.glass} accessibilityLabel="Zapri"><Icon name="close" color={C.lime} stroke={2.8} /></Pressable>
         <Text style={{ fontFamily: F.x, color: C.lime, fontSize: 15, letterSpacing: -0.3 }}>SKENIRAJ</Text>
-        <Pressable onPress={() => setTorch((t) => !t)} style={[s.glass, torch && { backgroundColor: C.lime }]} accessibilityLabel="Svetilka">
+        {/* Browsers (iPhone home-screen app) can't switch the torch on. */}
+        {Platform.OS === 'web' ? <View style={{ width: 48 }} /> : <Pressable onPress={() => setTorch((t) => !t)} style={[s.glass, torch && { backgroundColor: C.lime }]} accessibilityLabel="Svetilka">
           <Icon name="flash" color={torch ? C.ink : C.lime} fill={torch ? C.ink : 'none'} stroke={2.6} />
-        </Pressable>
+        </Pressable>}
       </View>
 
       {/* bottom */}
       <View style={[s.bottom, { paddingBottom: ins.bottom + 20 }]}>
         {st.k === 'scan' && (
           <>
-            <Text style={s.hint}>Usmeri kamero v črtno kodo. Drži 10–20 cm stran; ob slabi svetlobi prižgi svetilko.</Text>
+            <Text style={s.hint}>Usmeri kamero v črtno kodo. Drži 10–20 cm stran{Platform.OS === 'web' ? ' in poskrbi za dovolj svetlobe.' : '; ob slabi svetlobi prižgi svetilko.'}</Text>
             <View style={{ flexDirection: 'row', gap: 12 }}>
               <Pressable style={s.action} onPress={() => setManual(true)}>
                 <Icon name="keyboard" color={C.ink} stroke={2.4} /><Text style={s.actionText}>Vpiši kodo</Text>

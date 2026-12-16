@@ -9,6 +9,7 @@
     "@expo-google-fonts/unbounded": "^0.4.1",
     "@expo/metro-runtime": "~58.0.19",
     "@react-native-async-storage/async-storage": "^2.2.0",
+    "barcode-detector": "^3.2.6",
     "expo": "~58.1.3",
     "expo-camera": "~58.0.15",
     "expo-crypto": "~58.0.9",
