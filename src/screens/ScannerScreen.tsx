@@ -67,10 +67,10 @@ export function ScannerScreen({ onClose, onFound, onSearch }: {
   if (!perm.granted) {
     return (
       <View style={{ flex: 1, backgroundColor: C.bg, padding: 28, paddingTop: ins.top + 16, gap: 18 }}>
-        <Pressable onPress={onClose} style={s.softBtn}><Icon name="close" /></Pressable>
+        <Pressable onPress={onClose} style={s.softBtn}><Icon name="close" stroke={2.8} /></Pressable>
         <View style={{ flex: 1, justifyContent: 'center', gap: 14 }}>
-          <View style={{ width: 64, height: 64, borderRadius: 20, backgroundColor: C.mint, alignItems: 'center', justifyContent: 'center' }}>
-            <Icon name="scan" color={C.green} size={32} />
+          <View style={{ width: 68, height: 68, borderRadius: 20, backgroundColor: C.lime, borderWidth: 2.5, borderColor: C.ink, boxShadow: '4px 4px 0px #121212', alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-8deg' }] }}>
+            <Icon name="scan" color={C.ink} size={32} stroke={2.6} />
           </View>
           <H>Dovoli dostop do kamere</H>
           <Sub>Kamero potrebujemo samo za branje črtnih kod na izdelkih. Slike se ne shranjujejo.</Sub>
@@ -110,10 +110,10 @@ export function ScannerScreen({ onClose, onFound, onSearch }: {
 
       {/* top bar */}
       <View style={[s.top, { paddingTop: ins.top + 10 }]}>
-        <Pressable onPress={onClose} style={s.glass} accessibilityLabel="Zapri"><Icon name="close" color={C.white} /></Pressable>
-        <Text style={{ fontFamily: F.b, color: C.white, fontSize: 17 }}>Skeniraj izdelek</Text>
-        <Pressable onPress={() => setTorch((t) => !t)} style={[s.glass, torch && { backgroundColor: C.white }]} accessibilityLabel="Svetilka">
-          <Icon name="flash" color={torch ? C.ink : C.white} fill={torch ? C.ink : 'none'} />
+        <Pressable onPress={onClose} style={s.glass} accessibilityLabel="Zapri"><Icon name="close" color={C.lime} stroke={2.8} /></Pressable>
+        <Text style={{ fontFamily: F.x, color: C.lime, fontSize: 15, letterSpacing: -0.3 }}>SKENIRAJ</Text>
+        <Pressable onPress={() => setTorch((t) => !t)} style={[s.glass, torch && { backgroundColor: C.lime }]} accessibilityLabel="Svetilka">
+          <Icon name="flash" color={torch ? C.ink : C.lime} fill={torch ? C.ink : 'none'} stroke={2.6} />
         </Pressable>
       </View>
 
@@ -124,25 +124,25 @@ export function ScannerScreen({ onClose, onFound, onSearch }: {
             <Text style={s.hint}>Usmeri kamero v črtno kodo. Drži 10–20 cm stran; ob slabi svetlobi prižgi svetilko.</Text>
             <View style={{ flexDirection: 'row', gap: 12 }}>
               <Pressable style={s.action} onPress={() => setManual(true)}>
-                <Icon name="keyboard" color={C.white} /><Text style={s.actionText}>Vpiši kodo</Text>
+                <Icon name="keyboard" color={C.ink} stroke={2.4} /><Text style={s.actionText}>Vpiši kodo</Text>
               </Pressable>
               <Pressable style={s.action} onPress={() => onSearch()}>
-                <Icon name="search" color={C.white} /><Text style={s.actionText}>Išči po imenu</Text>
+                <Icon name="search" color={C.ink} stroke={2.4} /><Text style={s.actionText}>Išči po imenu</Text>
               </Pressable>
             </View>
           </>
         )}
         {st.k === 'loading' && (
           <View style={s.sheet}>
-            <ActivityIndicator color={C.green} size="large" />
+            <ActivityIndicator color={C.ink} size="large" />
             <Text style={s.sheetTitle}>Iščem izdelek…</Text>
             <Text style={s.sheetSub}>{st.code}</Text>
           </View>
         )}
         {(st.k === 'missing' || st.k === 'error') && (
           <View style={s.sheet}>
-            <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: C.amberSoft, alignItems: 'center', justifyContent: 'center' }}>
-              <Icon name="alert" color={C.amber} />
+            <View style={{ width: 54, height: 54, borderRadius: 16, backgroundColor: C.butter, borderWidth: 2.5, borderColor: C.ink, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-8deg' }] }}>
+              <Icon name="alert" color={C.ink} stroke={2.6} />
             </View>
             <Text style={s.sheetTitle}>{st.k === 'missing' ? 'Izdelka ni v bazi' : 'Napaka pri iskanju'}</Text>
             <Text style={[s.sheetSub, { textAlign: 'center' }]}>
@@ -152,7 +152,7 @@ export function ScannerScreen({ onClose, onFound, onSearch }: {
               <Button title="Znova" kind="soft" onPress={st.k === 'error' ? () => { busy.current = false; lookup(st.code); } : again} style={{ flex: 1 }} />
               <Button title="Išči po imenu" onPress={() => onSearch()} style={{ flex: 1.4 }} />
             </View>
-            {st.k === 'error' && <Pressable onPress={again}><Text style={{ fontFamily: F.s, color: C.green, marginTop: 4 }}>Skeniraj drugo kodo</Text></Pressable>}
+            {st.k === 'error' && <Pressable onPress={again}><Text style={{ fontFamily: F.s, color: C.ink, marginTop: 4, textDecorationLine: 'underline' }}>Skeniraj drugo kodo</Text></Pressable>}
           </View>
         )}
       </View>
@@ -167,13 +167,13 @@ function ManualSheet({ code, setCode, onClose, onGo, bottom }: { code: string; s
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={[StyleSheet.absoluteFill, { justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' }]}>
       <Pressable style={{ flex: 1 }} onPress={onClose} />
-      <View style={{ backgroundColor: C.white, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 24, paddingBottom: bottom + 24, gap: 14 }}>
+      <View style={{ backgroundColor: C.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, borderWidth: 2.5, borderColor: C.ink, padding: 24, paddingBottom: bottom + 24, gap: 14 }}>
         <Text style={s.sheetTitle}>Vpiši črtno kodo</Text>
         <Sub>Številke pod črtno kodo (EAN, UPC …).</Sub>
         <TextInput
           autoFocus value={code} onChangeText={setCode} keyboardType="number-pad" placeholder="npr. 3830001234567"
           placeholderTextColor={C.mute} onSubmitEditing={() => ok && onGo()}
-          style={{ height: 58, borderRadius: R.sm + 2, backgroundColor: C.soft, paddingHorizontal: 18, fontFamily: F.s, fontSize: 20, letterSpacing: 1.5, color: C.ink, borderWidth: 1, borderColor: C.line }}
+          style={{ height: 58, borderRadius: R.sm + 2, backgroundColor: C.white, paddingHorizontal: 18, fontFamily: F.d, fontSize: 18, letterSpacing: 1.5, color: C.ink, borderWidth: 2.5, borderColor: C.ink }}
         />
         <Button title="Poišči izdelek" onPress={onGo} disabled={!ok} />
       </View>
@@ -183,20 +183,20 @@ function ManualSheet({ code, setCode, onClose, onGo, bottom }: { code: string; s
 
 const CW = 34;
 const s = StyleSheet.create({
-  softBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' },
+  softBtn: { width: 44, height: 44, borderRadius: 14, backgroundColor: C.white, borderWidth: 2.5, borderColor: C.ink, boxShadow: '3px 3px 0px #121212', alignItems: 'center', justifyContent: 'center' },
   top: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18 },
-  glass: { width: 46, height: 46, borderRadius: 23, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' },
-  corner: { position: 'absolute', width: CW, height: CW, borderColor: C.white },
-  tl: { top: 0, left: 0, borderTopWidth: 4, borderLeftWidth: 4, borderTopLeftRadius: 18 },
-  tr: { top: 0, right: 0, borderTopWidth: 4, borderRightWidth: 4, borderTopRightRadius: 18 },
-  bl: { bottom: 0, left: 0, borderBottomWidth: 4, borderLeftWidth: 4, borderBottomLeftRadius: 18 },
-  br: { bottom: 0, right: 0, borderBottomWidth: 4, borderRightWidth: 4, borderBottomRightRadius: 18 },
-  laser: { position: 'absolute', left: 14, right: 14, height: 3, borderRadius: 2, backgroundColor: '#3DF08F', shadowColor: '#3DF08F', shadowOpacity: 0.9, shadowRadius: 8, elevation: 4 },
+  glass: { width: 48, height: 48, borderRadius: 14, borderWidth: 2.5, borderColor: C.lime, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center', justifyContent: 'center' },
+  corner: { position: 'absolute', width: CW, height: CW, borderColor: C.lime },
+  tl: { top: 0, left: 0, borderTopWidth: 6, borderLeftWidth: 6, borderTopLeftRadius: 10 },
+  tr: { top: 0, right: 0, borderTopWidth: 6, borderRightWidth: 6, borderTopRightRadius: 10 },
+  bl: { bottom: 0, left: 0, borderBottomWidth: 6, borderLeftWidth: 6, borderBottomLeftRadius: 10 },
+  br: { bottom: 0, right: 0, borderBottomWidth: 6, borderRightWidth: 6, borderBottomRightRadius: 10 },
+  laser: { position: 'absolute', left: 14, right: 14, height: 3, borderRadius: 2, backgroundColor: '#FF4A2B', boxShadow: '0px 0px 12px #FF4A2B' },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 20, alignItems: 'center', gap: 18 },
   hint: { fontFamily: F.m, color: 'rgba(255,255,255,0.88)', fontSize: 15, textAlign: 'center', lineHeight: 21, maxWidth: 320 },
-  action: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 50, paddingHorizontal: 18, borderRadius: 25, backgroundColor: 'rgba(255,255,255,0.18)' },
-  actionText: { fontFamily: F.s, color: C.white, fontSize: 15 },
-  sheet: { alignSelf: 'stretch', backgroundColor: C.white, borderRadius: 26, padding: 22, alignItems: 'center', gap: 8 },
-  sheetTitle: { fontFamily: F.b, fontSize: 20, color: C.ink },
+  action: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 50, paddingHorizontal: 16, borderRadius: 14, backgroundColor: C.lime, borderWidth: 2.5, borderColor: C.ink },
+  actionText: { fontFamily: F.b, color: C.ink, fontSize: 15 },
+  sheet: { alignSelf: 'stretch', backgroundColor: C.bg, borderRadius: 22, borderWidth: 2.5, borderColor: C.ink, boxShadow: '5px 5px 0px #C6F135', padding: 22, alignItems: 'center', gap: 8 },
+  sheetTitle: { fontFamily: F.x, fontSize: 18, color: C.ink, letterSpacing: -0.5 },
   sheetSub: { fontFamily: F.r, fontSize: 14, color: C.sub },
 });

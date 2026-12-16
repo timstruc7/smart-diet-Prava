@@ -5,6 +5,8 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.21.0",
     "@expo-google-fonts/inter": "^0.4.3",
+    "@expo-google-fonts/space-grotesk": "^0.4.1",
+    "@expo-google-fonts/unbounded": "^0.4.1",
     "@expo/metro-runtime": "~58.0.19",
     "@react-native-async-storage/async-storage": "^2.2.0",
     "expo": "~58.1.3",

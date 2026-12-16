@@ -27,10 +27,10 @@ export function ListScreen({ kind, onOpen }: { kind: 'history' | 'saved'; onOpen
       <FlatList
         data={shown}
         keyExtractor={(r) => r.product.code}
-        contentContainerStyle={{ paddingTop: ins.top + 12, paddingHorizontal: 8, paddingBottom: 130 }}
+        contentContainerStyle={{ paddingTop: ins.top + 12, paddingHorizontal: 20, paddingBottom: 130 }}
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={
-          <View style={{ paddingHorizontal: 12, gap: 14, marginBottom: 8 }}>
+          <View style={{ gap: 14, marginBottom: 18 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <H>{kind === 'history' ? 'Zgodovina' : 'Shranjeni'}</H>
               {kind === 'history' && list.length > 0 && (
@@ -40,13 +40,13 @@ export function ListScreen({ kind, onOpen }: { kind: 'history' | 'saved'; onOpen
                     <Pressable onPress={() => { clearHistory(); setConfirm(false); }}><Text style={{ fontFamily: F.b, color: C.red }}>Izbriši vse</Text></Pressable>
                   </View>
                 ) : (
-                  <Pressable onPress={() => setConfirm(true)} hitSlop={10}><Icon name="trash" color={C.sub} /></Pressable>
+                  <Pressable onPress={() => setConfirm(true)} hitSlop={10}><Icon name="trash" color={C.ink} stroke={2.4} /></Pressable>
                 )
               )}
             </View>
             {list.length > 0 && (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.soft, borderRadius: R.sm + 2, paddingHorizontal: 14, height: 48 }}>
-                <Icon name="search" color={C.mute} size={20} />
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.white, borderWidth: 2.5, borderColor: C.ink, borderRadius: R.sm + 2, paddingHorizontal: 14, height: 48 }}>
+                <Icon name="search" color={C.ink} size={20} stroke={2.6} />
                 <TextInput value={q} onChangeText={setQ} placeholder="Išči med izdelki" placeholderTextColor={C.mute} style={{ flex: 1, fontFamily: F.m, fontSize: 16, color: C.ink }} />
               </View>
             )}
@@ -60,10 +60,10 @@ export function ListScreen({ kind, onOpen }: { kind: 'history' | 'saved'; onOpen
         renderItem={({ item }) => (
           <View>
             <ProductRow rec={item} hits={findAllergens(item.product, mine)} onPress={() => onOpen(item)} />
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingLeft: 82, paddingRight: 16, marginTop: -8, marginBottom: 6 }}>
-              <Text style={{ fontFamily: F.r, fontSize: 12, color: C.mute }}>{when(item.at)}</Text>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 4, marginTop: -8, marginBottom: 14 }}>
+              <Text style={{ fontFamily: F.m, fontSize: 12, color: C.sub }}>{when(item.at)}</Text>
               <Pressable hitSlop={10} onPress={() => (kind === 'history' ? removeHistory(item.product.code) : toggleSaved(item))}>
-                <Text style={{ fontFamily: F.s, fontSize: 12, color: C.mute }}>Odstrani</Text>
+                <Text style={{ fontFamily: F.b, fontSize: 12, color: C.ink, textDecorationLine: 'underline' }}>Odstrani</Text>
               </Pressable>
             </View>
           </View>

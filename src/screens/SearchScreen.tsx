@@ -38,15 +38,15 @@ export function SearchScreen({ onBack, onPick }: { onBack: () => void; onPick: (
   return (
     <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: ins.top + 10 }}>
       <View style={{ flexDirection: 'row', gap: 10, paddingHorizontal: 16, alignItems: 'center' }}>
-        <Pressable onPress={onBack} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Nazaj">
-          <Icon name="back" />
+        <Pressable onPress={onBack} style={{ width: 46, height: 46, borderRadius: 14, backgroundColor: C.white, borderWidth: 2.5, borderColor: C.ink, boxShadow: '3px 3px 0px #121212', alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Nazaj">
+          <Icon name="back" stroke={2.8} />
         </Pressable>
-        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.soft, borderRadius: R.sm + 2, paddingHorizontal: 14, height: 48 }}>
-          <Icon name="search" color={C.mute} size={20} />
+        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.white, borderWidth: 2.5, borderColor: C.ink, borderRadius: R.sm + 2, paddingHorizontal: 14, height: 48 }}>
+          <Icon name="search" color={C.ink} size={20} stroke={2.6} />
           <TextInput autoFocus value={q} onChangeText={setQ} onSubmitEditing={go} returnKeyType="search" placeholder="Ime izdelka ali črtna koda" placeholderTextColor={C.mute} style={{ flex: 1, fontFamily: F.m, fontSize: 16, color: C.ink }} />
         </View>
       </View>
-      {busy ? <ActivityIndicator color={C.green} size="large" style={{ marginTop: 60 }} /> : (
+      {busy ? <ActivityIndicator color={C.ink} size="large" style={{ marginTop: 60 }} /> : (
         <FlatList
           data={res ?? []}
           keyExtractor={(p, i) => p.code + i}
@@ -58,13 +58,13 @@ export function SearchScreen({ onBack, onPick }: { onBack: () => void; onPick: (
               : <Empty icon="search" title="Poišči izdelek" text="Vpiši ime (npr. »Milka čokolada«) ali številke črtne kode, če je skener ne prebere." />
           }
           renderItem={({ item }) => (
-            <Pressable onPress={() => onPick(item)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 12, borderRadius: R.md, backgroundColor: pressed ? C.soft : 'transparent' })}>
+            <Pressable onPress={() => onPick(item)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 12, marginHorizontal: 8, marginBottom: 12, borderRadius: R.lg, backgroundColor: C.white, borderWidth: 2.5, borderColor: C.ink, boxShadow: pressed ? '1px 1px 0px #121212' : '4px 4px 0px #121212' })}>
               <Thumb uri={item.image} />
               <View style={{ flex: 1 }}>
-                <Text numberOfLines={1} style={{ fontFamily: F.s, fontSize: 16, color: C.ink }}>{item.name}</Text>
+                <Text numberOfLines={1} style={{ fontFamily: F.b, fontSize: 16, color: C.ink }}>{item.name}</Text>
                 <Text numberOfLines={1} style={{ fontFamily: F.r, fontSize: 13, color: C.sub }}>{[item.brand, item.quantity].filter(Boolean).join(' · ')}</Text>
               </View>
-              <Icon name="chevron" size={18} color={C.mute} />
+              <Icon name="chevron" size={20} color={C.ink} stroke={2.6} />
             </Pressable>
           )}
         />

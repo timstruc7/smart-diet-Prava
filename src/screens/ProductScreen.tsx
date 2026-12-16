@@ -3,8 +3,9 @@ import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../components/Icon';
 import { Card } from '../components/UI';
-import { ScoreRing, vColor, vSoft } from '../components/Bits';
-import { C, F, R } from '../theme';
+import { ScoreRing, vFill } from '../components/Bits';
+import { Sticker } from '../components/UI';
+import { BW, C, F, R, box, hard } from '../theme';
 import { useApp } from '../store';
 import { findAllergens, highlightWords, tagLabel, wordRe } from '../allergens';
 import { level, VERDICT } from '../analysis';
@@ -51,14 +52,19 @@ export function ProductScreen({ rec: initial, onBack, onProfile }: { rec: ScanRe
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <ScrollView contentContainerStyle={{ paddingBottom: ins.bottom + 40 }}>
         {/* hero */}
-        <View style={{ backgroundColor: C.soft, paddingTop: ins.top + 64, paddingBottom: 28, alignItems: 'center' }}>
-          {p.image ? (
-            <Image source={{ uri: p.image }} style={{ width: 200, height: 200 }} resizeMode="contain" />
-          ) : (
-            <View style={{ width: 140, height: 140, borderRadius: 70, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center' }}>
-              <Icon name="leaf" size={56} color={C.mute} />
-            </View>
-          )}
+        <View style={{ backgroundColor: vFill(verdict), paddingTop: ins.top + 66, paddingBottom: 30, alignItems: 'center', borderBottomWidth: BW, borderBottomColor: C.ink, overflow: 'hidden' }}>
+          <View style={{ position: 'absolute', left: -30, bottom: -20, flexDirection: 'row', gap: 5, opacity: 0.12, transform: [{ rotate: '-10deg' }] }} pointerEvents="none">
+            {[10, 4, 16, 4, 8, 4, 16, 6, 4, 12, 4, 16, 8, 4, 12, 4, 16, 6, 10, 4, 16, 4].map((w, i) => <View key={i} style={{ width: w, height: 160, backgroundColor: C.ink }} />)}
+          </View>
+          <View style={{ ...box(C.white, 6), borderRadius: 24, padding: 14, transform: [{ rotate: '-3deg' }] }}>
+            {p.image ? (
+              <Image source={{ uri: p.image }} style={{ width: 170, height: 170 }} resizeMode="contain" />
+            ) : (
+              <View style={{ width: 130, height: 130, alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name="leaf" size={64} color={C.ink} stroke={1.8} />
+              </View>
+            )}
+          </View>
         </View>
 
         <View style={{ padding: 20, gap: 16 }}>
@@ -70,37 +76,35 @@ export function ProductScreen({ rec: initial, onBack, onProfile }: { rec: ScanRe
           {/* ALLERGEN WARNING */}
           {contains.length > 0 && (
             <View style={st.alarm} accessibilityRole="alert">
-              <View style={st.alarmIcon}><Icon name="alert" color={C.red} size={30} stroke={2.4} /></View>
-              <View style={{ flex: 1 }}>
-                <Text style={st.alarmKicker}>Pozor! Vsebuje alergen</Text>
-                <Text style={st.alarmText}>{contains.map((h) => h.label.toUpperCase()).join(', ')}</Text>
-              </View>
+              <Sticker text="POZOR! VSEBUJE ALERGEN" bg={C.butter} rotate={-4} style={{ position: 'absolute', top: -14, left: 14 }} />
+              <View style={st.alarmIcon}><Icon name="alert" color={C.ink} size={32} stroke={2.6} /></View>
+              <Text style={st.alarmText}>{contains.map((h) => h.label.toUpperCase()).join(', ')}</Text>
             </View>
           )}
           {traces.length > 0 && (
             <View style={st.traces}>
-              <Icon name="alert" color={C.amber} size={22} />
-              <Text style={{ flex: 1, fontFamily: F.s, fontSize: 15, color: '#7A4D00' }}>
+              <Icon name="alert" color={C.ink} size={22} stroke={2.6} />
+              <Text style={{ flex: 1, fontFamily: F.s, fontSize: 15, color: C.ink }}>
                 Lahko vsebuje sledi: <Text style={{ fontFamily: F.x }}>{traces.map((h) => h.label).join(', ')}</Text>
               </Text>
             </View>
           )}
           {mine.length > 0 && hits.length === 0 && p.ingredients !== '' && (
             <View style={[st.traces, { backgroundColor: C.mint }]}>
-              <Icon name="shield" color={C.green} size={22} />
-              <Text style={{ flex: 1, fontFamily: F.s, fontSize: 15, color: C.greenDeep }}>Ne vsebuje tvojih alergenov</Text>
+              <Icon name="shield" color={C.ink} size={22} stroke={2.6} />
+              <Text style={{ flex: 1, fontFamily: F.b, fontSize: 15, color: C.ink }}>Ne vsebuje tvojih alergenov</Text>
             </View>
           )}
 
           {/* verdict */}
-          <Card style={{ flexDirection: 'row', gap: 18, alignItems: 'center', backgroundColor: vSoft(verdict), borderColor: 'transparent' }}>
-            <View style={{ backgroundColor: C.white, borderRadius: 70, padding: 6 }}>
-              <ScoreRing score={score} verdict={verdict} size={96} />
+          <Card style={{ flexDirection: 'row', gap: 16, alignItems: 'center', backgroundColor: vFill(verdict) }}>
+            <View style={{ ...box(C.white, 3), borderRadius: 70, padding: 5 }}>
+              <ScoreRing score={score} verdict={verdict} size={92} />
             </View>
             <View style={{ flex: 1, gap: 4 }}>
-              <Text style={{ fontFamily: F.s, fontSize: 13, color: C.sub }}>{ai ? 'AI ocena' : 'Ocena po deklaraciji'}</Text>
-              <Text style={{ fontFamily: F.x, fontSize: 30, color: vColor(verdict), letterSpacing: -0.8 }}>{VERDICT[verdict].label}</Text>
-              <Text style={{ fontFamily: F.m, fontSize: 14, color: C.ink }}>{VERDICT[verdict].long}</Text>
+              <Text style={{ fontFamily: F.b, fontSize: 13, color: verdict === 'unhealthy' ? C.white : C.ink }}>{ai ? 'AI ocena' : 'Ocena po deklaraciji'}</Text>
+              <Text style={{ fontFamily: F.x, fontSize: 25, color: verdict === 'unhealthy' ? C.white : C.ink, letterSpacing: -1.2 }} numberOfLines={1} adjustsFontSizeToFit>{VERDICT[verdict].label.toUpperCase()}</Text>
+              <Text style={{ fontFamily: F.m, fontSize: 14, color: verdict === 'unhealthy' ? C.white : C.ink }}>{VERDICT[verdict].long}</Text>
             </View>
           </Card>
 
@@ -144,7 +148,7 @@ export function ProductScreen({ rec: initial, onBack, onProfile }: { rec: ScanRe
             </Card>
           )}
 
-          <Text style={{ fontFamily: F.r, fontSize: 12, color: C.mute, textAlign: 'center', lineHeight: 18 }}>
+          <Text style={{ fontFamily: F.m, fontSize: 12, color: C.sub, textAlign: 'center', lineHeight: 18 }}>
             Podatki: Open Food Facts. Vedno preveri deklaracijo na embalaži – podatki v bazi so lahko nepopolni.
           </Text>
         </View>
@@ -152,9 +156,9 @@ export function ProductScreen({ rec: initial, onBack, onProfile }: { rec: ScanRe
 
       {/* floating bar */}
       <View style={[st.bar, { paddingTop: ins.top + 8 }]}>
-        <Pressable onPress={onBack} style={st.round} accessibilityLabel="Nazaj"><Icon name="back" /></Pressable>
-        <Pressable onPress={() => toggleSaved(rec)} style={[st.round, on && { backgroundColor: C.green }]} accessibilityLabel={on ? 'Odstrani iz shranjenih' : 'Shrani'}>
-          <Icon name="bookmark" color={on ? C.white : C.ink} fill={on ? C.white : 'none'} />
+        <Pressable onPress={onBack} style={st.round} accessibilityLabel="Nazaj"><Icon name="back" stroke={2.8} /></Pressable>
+        <Pressable onPress={() => toggleSaved(rec)} style={[st.round, on && { backgroundColor: C.ink }]} accessibilityLabel={on ? 'Odstrani iz shranjenih' : 'Shrani'}>
+          <Icon name="bookmark" color={on ? C.lime : C.ink} fill={on ? C.lime : 'none'} stroke={2.6} />
         </Pressable>
       </View>
     </View>
@@ -164,8 +168,8 @@ export function ProductScreen({ rec: initial, onBack, onProfile }: { rec: ScanRe
 function AiCard({ rec, busy, err, hasKey, onRetry, onProfile }: { rec: ScanRecord; busy: boolean; err: string; hasKey: boolean; onRetry: () => void; onProfile: () => void }) {
   const head = (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-      <View style={{ width: 30, height: 30, borderRadius: 10, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center' }}>
-        <Icon name="sparkle" color="#7CF2B0" size={17} />
+      <View style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-8deg' }] }}>
+        <Icon name="sparkle" color={C.lime} size={18} />
       </View>
       <Text style={st.h2}>AI analiza</Text>
     </View>
@@ -173,20 +177,20 @@ function AiCard({ rec, busy, err, hasKey, onRetry, onProfile }: { rec: ScanRecor
   if (!hasKey) {
     return (
       <Pressable onPress={onProfile}>
-        <Card style={{ gap: 8 }}>
+        <Card style={{ gap: 8, backgroundColor: C.lilac }}>
           {head}
-          <Text style={st.body}>Vklopi AI analizo v profilu in dobi oceno dietetika, povzetek in nasvet za vsak izdelek.</Text>
-          <Text style={{ fontFamily: F.s, color: C.green, fontSize: 15 }}>Vklopi AI →</Text>
+          <Text style={[st.body, { color: C.ink }]}>Vklopi AI analizo v profilu in dobi oceno dietetika, povzetek in nasvet za vsak izdelek.</Text>
+          <Text style={{ fontFamily: F.d, color: C.ink, fontSize: 14, textDecorationLine: 'underline' }}>Vklopi AI →</Text>
         </Card>
       </Pressable>
     );
   }
   if (busy) {
     return (
-      <Card style={{ gap: 10 }}>
+      <Card style={{ gap: 10, backgroundColor: C.lilac }}>
         {head}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <ActivityIndicator color={C.green} />
+          <ActivityIndicator color={C.ink} />
           <Text style={st.body}>AI pregleduje deklaracijo …</Text>
         </View>
       </Card>
@@ -204,14 +208,14 @@ function AiCard({ rec, busy, err, hasKey, onRetry, onProfile }: { rec: ScanRecor
   const ai = rec.ai;
   if (!ai) return null;
   return (
-    <Card style={{ gap: 12 }}>
+    <Card style={{ gap: 12, backgroundColor: C.lilac }}>
       {head}
       <Text style={[st.body, { color: C.ink }]}>{ai.summary}</Text>
       {ai.pros.map((t) => <Point key={'p' + t} good text={t} />)}
       {ai.cons.map((t) => <Point key={'c' + t} text={t} />)}
       {!!ai.tip && (
-        <View style={{ backgroundColor: C.soft, borderRadius: R.sm, padding: 14, gap: 4 }}>
-          <Text style={{ fontFamily: F.b, fontSize: 13, color: C.green }}>Nasvet</Text>
+        <View style={{ ...box(C.white, 3), borderRadius: R.sm, padding: 14, gap: 4 }}>
+          <Text style={{ fontFamily: F.d, fontSize: 12, color: C.ink }}>NASVET</Text>
           <Text style={[st.body, { color: C.ink }]}>{ai.tip}</Text>
         </View>
       )}
@@ -222,8 +226,8 @@ function AiCard({ rec, busy, err, hasKey, onRetry, onProfile }: { rec: ScanRecor
 function Point({ text, good }: { text: string; good?: boolean }) {
   return (
     <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
-      <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: good ? C.mint : C.redSoft, alignItems: 'center', justifyContent: 'center', marginTop: 1 }}>
-        <Icon name={good ? 'check' : 'minus'} size={14} color={good ? C.green : C.red} stroke={3} />
+      <View style={{ width: 26, height: 26, borderRadius: 8, borderWidth: 2, borderColor: C.ink, backgroundColor: good ? C.lime : C.red, alignItems: 'center', justifyContent: 'center' }}>
+        <Icon name={good ? 'check' : 'minus'} size={15} color={good ? C.ink : C.white} stroke={3.2} />
       </View>
       <Text style={{ flex: 1, fontFamily: F.m, fontSize: 15, color: C.ink, lineHeight: 22 }}>{text}</Text>
     </View>
@@ -231,9 +235,9 @@ function Point({ text, good }: { text: string; good?: boolean }) {
 }
 
 const LV: Record<Level, { t: string; c: string; b: string }> = {
-  low: { t: 'Nizko', c: C.green, b: C.mint },
-  medium: { t: 'Srednje', c: C.amber, b: C.amberSoft },
-  high: { t: 'Visoko', c: C.red, b: C.redSoft },
+  low: { t: 'Nizko', c: C.ink, b: C.lime },
+  medium: { t: 'Srednje', c: C.ink, b: C.butter },
+  high: { t: 'Visoko', c: C.white, b: C.red },
 };
 
 function Nutrition({ p }: { p: Product }) {
@@ -256,10 +260,10 @@ function Nutrition({ p }: { p: Product }) {
         <Text style={{ fontFamily: F.m, fontSize: 13, color: C.mute }}>na {p.isDrink ? '100 ml' : '100 g'}</Text>
       </View>
       {rows.map((r, i) => (
-        <View key={r.k} style={[st.nrow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.line }]}>
+        <View key={r.k} style={[st.nrow, i > 0 && { borderTopWidth: 1.5, borderTopColor: C.ink, borderStyle: 'dashed' }]}>
           <Text style={[{ flex: 1, fontFamily: r.sub ? F.r : F.m, fontSize: 15, color: r.sub ? C.sub : C.ink }, r.sub && { paddingLeft: 14 }]}>{r.k}</Text>
           {r.l && (
-            <View style={{ backgroundColor: LV[r.l].b, borderRadius: 10, paddingHorizontal: 8, height: 22, justifyContent: 'center', marginRight: 10 }}>
+            <View style={{ backgroundColor: LV[r.l].b, borderRadius: 8, borderWidth: 2, borderColor: C.ink, paddingHorizontal: 8, height: 24, justifyContent: 'center', marginRight: 10 }}>
               <Text style={{ fontFamily: F.b, fontSize: 11, color: LV[r.l].c }}>{LV[r.l].t}</Text>
             </View>
           )}
@@ -297,7 +301,7 @@ function Ingredients({ text, words }: { text: string; words: string[] }) {
   return (
     <Text style={st.body}>
       {parts.map((x, i) => x.hit
-        ? <Text key={i} style={{ fontFamily: F.x, color: C.red, backgroundColor: C.redSoft }}>{x.t}</Text>
+        ? <Text key={i} style={{ fontFamily: F.b, color: C.white, backgroundColor: C.red }}> {x.t.toUpperCase()} </Text>
         : <Text key={i}>{x.t}</Text>)}
     </Text>
   );
@@ -309,8 +313,8 @@ function TagRow({ title, tags }: { title: string; tags: string[] }) {
       <Text style={{ fontFamily: F.s, fontSize: 13, color: C.sub }}>{title}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         {[...new Set(tags)].map((t) => (
-          <View key={t} style={{ backgroundColor: C.soft, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 5 }}>
-            <Text style={{ fontFamily: F.m, fontSize: 13, color: C.ink }}>{t}</Text>
+          <View key={t} style={{ backgroundColor: C.bg, borderRadius: 8, borderWidth: 2, borderColor: C.ink, paddingHorizontal: 10, paddingVertical: 4 }}>
+            <Text style={{ fontFamily: F.b, fontSize: 13, color: C.ink }}>{t}</Text>
           </View>
         ))}
       </View>
@@ -321,7 +325,7 @@ function TagRow({ title, tags }: { title: string; tags: string[] }) {
 function Badge({ label, value, color }: { label: string; value: string; color: string }) {
   return (
     <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-      <View style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: color, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: 46, height: 46, borderRadius: 12, backgroundColor: color, borderWidth: BW, borderColor: C.ink, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-6deg' }], ...hard(3) }}>
         <Text style={{ fontFamily: F.x, fontSize: 22, color: C.white }}>{value}</Text>
       </View>
       <Text style={{ flex: 1, fontFamily: F.s, fontSize: 13, color: C.sub }}>{label}</Text>
@@ -330,16 +334,15 @@ function Badge({ label, value, color }: { label: string; value: string; color: s
 }
 
 const st = StyleSheet.create({
-  title: { fontFamily: F.x, fontSize: 28, color: C.ink, letterSpacing: -0.7, lineHeight: 32 },
-  meta: { fontFamily: F.r, fontSize: 14, color: C.sub },
-  h2: { fontFamily: F.b, fontSize: 18, color: C.ink },
-  body: { fontFamily: F.r, fontSize: 15, color: C.sub, lineHeight: 23 },
-  alarm: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: C.red, borderRadius: R.lg, padding: 18 },
-  alarmIcon: { width: 56, height: 56, borderRadius: 18, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center' },
-  alarmKicker: { fontFamily: F.s, fontSize: 14, color: 'rgba(255,255,255,0.9)' },
-  alarmText: { fontFamily: F.x, fontSize: 26, color: C.white, letterSpacing: -0.4, lineHeight: 30, marginTop: 2 },
-  traces: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.amberSoft, borderRadius: R.md, padding: 14 },
+  title: { fontFamily: F.x, fontSize: 25, color: C.ink, letterSpacing: -1.2, lineHeight: 30 },
+  meta: { fontFamily: F.m, fontSize: 14, color: C.sub },
+  h2: { fontFamily: F.x, fontSize: 16, color: C.ink, letterSpacing: -0.4 },
+  body: { fontFamily: F.r, fontSize: 15.5, color: C.sub, lineHeight: 23 },
+  alarm: { flexDirection: 'row', alignItems: 'center', gap: 14, ...box(C.red, 6), borderRadius: R.lg, padding: 18, paddingTop: 24, marginTop: 10, transform: [{ rotate: '-1.2deg' }] },
+  alarmIcon: { width: 58, height: 58, borderRadius: 16, ...box(C.butter, 0), alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '6deg' }] },
+  alarmText: { flex: 1, fontFamily: F.x, fontSize: 24, color: C.white, letterSpacing: -1, lineHeight: 28 },
+  traces: { flexDirection: 'row', alignItems: 'center', gap: 10, ...box(C.butter, 3), borderRadius: R.md, padding: 14 },
   nrow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 11 },
   bar: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 16 },
-  round: { width: 46, height: 46, borderRadius: 23, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
+  round: { width: 48, height: 48, borderRadius: 14, ...box(C.white, 3), alignItems: 'center', justifyContent: 'center' },
 });

@@ -1,34 +1,47 @@
+import type { ViewStyle } from 'react-native';
+
+// Neo-brutalist "market stall" look: paper ground, ink outlines, hard offset shadows, loud flat colours.
 export const C = {
-  bg: '#FFFFFF',
-  soft: '#F4F7F5',
-  line: '#E6ECE8',
-  ink: '#0F1B15',
-  sub: '#5B6B62',
-  mute: '#8A9890',
-  green: '#0E8A4F',
-  greenDeep: '#0A5C36',
-  mint: '#E3F5EA',
-  amber: '#D98A00',
-  amberSoft: '#FFF4DC',
-  red: '#D92D3A',
-  redSoft: '#FDE8EA',
+  bg: '#F6F3EA', // paper
+  soft: '#ECE7DA',
+  line: '#121212',
+  ink: '#121212',
+  sub: '#4A4A44',
+  mute: '#8C887C',
+  green: '#12A150',
+  greenDeep: '#0B5E32',
+  mint: '#BFF5D3',
+  amber: '#B87700',
+  amberSoft: '#FFE38A',
+  red: '#FF4A2B',
+  redSoft: '#FFD3C7',
   white: '#FFFFFF',
+  lime: '#C6F135',
+  lilac: '#CDBEFF',
+  butter: '#FFD23F',
+  sky: '#A8D8FF',
 };
 
 export const F = {
-  r: 'Inter_400Regular',
-  m: 'Inter_500Medium',
-  s: 'Inter_600SemiBold',
-  b: 'Inter_700Bold',
-  x: 'Inter_800ExtraBold',
+  r: 'SpaceGrotesk_400Regular',
+  m: 'SpaceGrotesk_500Medium',
+  s: 'SpaceGrotesk_600SemiBold',
+  b: 'SpaceGrotesk_700Bold',
+  x: 'Unbounded_800ExtraBold',
+  d: 'Unbounded_600SemiBold',
 };
 
-export const R = { sm: 12, md: 18, lg: 26 };
+export const R = { sm: 12, md: 16, lg: 22 };
 
-export const shadow = {
-  shadowColor: '#0F1B15',
-  shadowOpacity: 0.07,
-  shadowRadius: 18,
-  shadowOffset: { width: 0, height: 8 },
-  elevation: 3,
-};
+export const BW = 2.5; // outline width
+
+export const hard = (n = 4, color = C.ink): ViewStyle => ({ boxShadow: `${n}px ${n}px 0px ${color}` });
+
+export const box = (bg: string = C.white, n = 4): ViewStyle => ({
+  backgroundColor: bg,
+  borderWidth: BW,
+  borderColor: C.ink,
+  ...hard(n),
+});
+
+export const shadow = hard(4);
