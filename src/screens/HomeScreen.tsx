@@ -3,6 +3,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../components/Icon';
 import { Logo } from '../components/Logo';
 import { ProductRow } from '../components/Bits';
+import { WaterCard } from '../components/WaterCard';
 import { Sticker, Sub } from '../components/UI';
 import { BW, C, F, R, box, hard } from '../theme';
 import { useApp } from '../store';
@@ -62,6 +63,8 @@ export function HomeScreen({ onScan, onSearch, onOpen, onAllergens, onHistory }:
         <Stat n={healthy} label="zdravih" bg={C.mint} r={1.5} />
         <Stat n={warned} label="z alergeni" bg={warned ? C.red : C.white} fg={warned ? C.white : C.ink} r={-1.5} />
       </View>
+
+      {user && <WaterCard email={user.email} />}
 
       {/* allergens */}
       <Pressable onPress={onAllergens} style={{ ...box(C.lilac), borderRadius: R.lg, padding: 18, gap: 12 }}>
