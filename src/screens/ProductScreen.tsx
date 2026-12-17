@@ -10,14 +10,20 @@ import { useApp } from '../store';
 import { findAllergens, highlightWords, tagLabel, wordRe } from '../allergens';
 import { level, VERDICT } from '../analysis';
 import { aiAnalyse, aiErrorMessage } from '../ai';
-import { applyAi, sanitize } from '../off';
+import { applyAi, findAlternatives, sanitize } from '../off';
+import { analyse } from '../analysis';
+import { Thumb, VerdictPill } from '../components/Bits';
+import { putShared } from '../cloud';
+import { EditProduct } from '../components/EditProduct';
 import type { Level, Product, ScanRecord } from '../types';
 
-export function ProductScreen({ rec: initial, onBack, onProfile }: { rec: ScanRecord; onBack: () => void; onProfile: () => void }) {
+export function ProductScreen({ rec: initial, onBack, onProfile, onOpen }: { rec: ScanRecord; onBack: () => void; onProfile: () => void; onOpen?: (p: Product) => void }) {
   const ins = useSafeAreaInsets();
   const { history, saved, allergens, setAi, toggleSaved, isSaved, updateProduct } = useApp();
   const code = initial.product.code;
-  const rec = history.find((x) => x.product.code === code) ?? saved.find((x) => x.product.code === code) ?? initial;
+  // Products opened from "alternatives" are not in the history: keep their AI result here.
+  const [local, setLocal] = useState<ScanRecord | null>(null);
+  const rec = history.find((x) => x.product.code === code) ?? saved.find((x) => x.product.code === code) ?? local ?? initial;
   const p = rec.product;
   const mine = allergens ?? [];
   const ingText = p.ingredientsSl || p.ingredients;
@@ -45,16 +51,17 @@ export function ProductScreen({ rec: initial, onBack, onProfile }: { rec: ScanRe
       const res = await aiAnalyse(base, mine);
       const fixed = applyAi(base, res);
       setAi(code, res, fixed !== base ? fixed : undefined);
+      setLocal({ ...initial, product: fixed, analysis: fixed !== base ? analyse(fixed) : initial.analysis, ai: res });
     } catch (e) {
       setAiErr(aiErrorMessage(e));
     } finally {
       setAiBusy(false);
     }
-  }, [code, p, mine, setAi]);
+  }, [code, p, mine, setAi, initial]);
 
   useEffect(() => {
     // Older scans may still carry obviously wrong database values: clean them up once.
-    const clean = p.fromLabel || p.nutrByAi ? p : sanitize(p);
+    const clean = p.fromLabel || p.nutrByAi || p.userEdited ? p : sanitize(p);
     if ((clean.suspect && !p.suspect) || (p.notes?.length && !p.nutrByAi)) {
       updateProduct(clean);
       runAi(clean);
@@ -64,6 +71,14 @@ export function ProductScreen({ rec: initial, onBack, onProfile }: { rec: ScanRe
     if (!rec.ai || rec.ai.nutr === undefined) runAi();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code]);
+
+  const [editing, setEditing] = useState(false);
+  function saveEdit(np: Product) {
+    updateProduct(np);
+    putShared(np).catch(() => {});
+    setEditing(false);
+    runAi(np);
+  }
 
   const ai = rec.ai;
   const score = ai?.score ?? rec.analysis.score;
@@ -151,6 +166,8 @@ export function ProductScreen({ rec: initial, onBack, onProfile }: { rec: ScanRe
             </Card>
           )}
 
+          {verdict !== 'healthy' && onOpen && <Alternatives p={p} onOpen={onOpen} />}
+
           <Nutrition p={p} />
 
           {/* ingredients */}
@@ -162,6 +179,12 @@ export function ProductScreen({ rec: initial, onBack, onProfile }: { rec: ScanRe
             {p.traceTags.length > 0 && <TagRow title="Sledi" tags={p.traceTags.map(tagLabel)} />}
             {p.additives.length > 0 && <TagRow title="Aditivi" tags={p.additives} />}
           </Card>
+
+          <Pressable onPress={() => setEditing(true)} style={st.editBtn} accessibilityRole="button">
+            <Icon name="edit" color={C.ink} size={20} stroke={2.4} />
+            <Text style={{ flex: 1, fontFamily: F.b, fontSize: 15, color: C.ink }}>Napačni podatki? Popravi jih</Text>
+            <Icon name="chevron" color={C.ink} size={20} stroke={2.6} />
+          </Pressable>
 
           {(p.nutriscore || p.nova) && (
             <Card style={{ flexDirection: 'row', gap: 12 }}>
@@ -176,14 +199,55 @@ export function ProductScreen({ rec: initial, onBack, onProfile }: { rec: ScanRe
         </View>
       </ScrollView>
 
+      {editing && <EditProduct p={p} onCancel={() => setEditing(false)} onSave={saveEdit} />}
+
       {/* floating bar */}
-      <View style={[st.bar, { paddingTop: ins.top + 8 }]}>
+      {!editing && <View style={[st.bar, { paddingTop: ins.top + 8 }]}>
         <Pressable onPress={onBack} style={st.round} accessibilityLabel="Nazaj"><Icon name="back" stroke={2.8} /></Pressable>
         <Pressable onPress={() => toggleSaved(rec)} style={[st.round, on && { backgroundColor: C.ink }]} accessibilityLabel={on ? 'Odstrani iz shranjenih' : 'Shrani'}>
           <Icon name="bookmark" color={on ? C.lime : C.ink} fill={on ? C.lime : 'none'} stroke={2.6} />
         </Pressable>
-      </View>
+      </View>}
     </View>
+  );
+}
+
+function Alternatives({ p, onOpen }: { p: Product; onOpen: (p: Product) => void }) {
+  const [list, setList] = useState<Product[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    setList(null);
+    findAlternatives(p, (x) => analyse(x).score).then((l) => live && setList(l)).catch(() => live && setList([]));
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.code]);
+  if (list && list.length === 0) return null;
+  return (
+    <Card style={{ gap: 12, backgroundColor: C.mint }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <View style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-8deg' }] }}>
+          <Icon name="swap" color={C.lime} size={18} stroke={2.4} />
+        </View>
+        <Text style={st.h2}>Bolj zdrave alternative</Text>
+      </View>
+      {!list ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <ActivityIndicator color={C.ink} />
+          <Text style={st.body}>Iščem podobne izdelke …</Text>
+        </View>
+      ) : (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingRight: 6 }}>
+          {list.map((x) => (
+            <Pressable key={x.code} onPress={() => onOpen(x)} style={st.alt}>
+              <Thumb uri={x.image} size={64} />
+              <Text numberOfLines={2} style={{ fontFamily: F.b, fontSize: 13, color: C.ink, lineHeight: 17 }}>{x.name}</Text>
+              {!!x.brand && <Text numberOfLines={1} style={{ fontFamily: F.r, fontSize: 12, color: C.sub }}>{x.brand}</Text>}
+              <VerdictPill v={analyse(x).verdict} />
+            </Pressable>
+          ))}
+        </ScrollView>
+      )}
+    </Card>
   );
 }
 
@@ -282,6 +346,7 @@ function Nutrition({ p }: { p: Product }) {
         </View>
       ))}
       {p.serving && <Text style={{ fontFamily: F.r, fontSize: 13, color: C.mute, marginTop: 6 }}>Velikost porcije: {p.serving}</Text>}
+      {p.userEdited && <Text style={{ fontFamily: F.r, fontSize: 13, color: C.mute, marginTop: 6 }}>Podatke je popravil uporabnik Smart Diet.</Text>}
       {p.nutrByAi && <Text style={{ fontFamily: F.r, fontSize: 13, color: C.mute, marginTop: 6 }}>Manjkajoče ali napačne vrednosti iz baze je popravil AI.</Text>}
       {p.fromLabel && <Text style={{ fontFamily: F.r, fontSize: 13, color: C.mute, marginTop: 6 }}>Dopolnjeno s fotografije deklaracije.</Text>}
     </Card>
@@ -347,6 +412,8 @@ function Badge({ label, value, color }: { label: string; value: string; color: s
 }
 
 const st = StyleSheet.create({
+  alt: { width: 140, gap: 6, padding: 10, borderRadius: R.md, borderWidth: 2.5, borderColor: C.ink, backgroundColor: C.white },
+  editBtn: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 16, borderRadius: R.lg, borderWidth: 2.5, borderColor: C.ink, backgroundColor: C.white },
   title: { fontFamily: F.x, fontSize: 25, color: C.ink, letterSpacing: -1.2, lineHeight: 30 },
   meta: { fontFamily: F.m, fontSize: 14, color: C.sub },
   h2: { fontFamily: F.x, fontSize: 16, color: C.ink, letterSpacing: -0.4 },

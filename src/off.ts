@@ -34,7 +34,7 @@ export function sanitize(p: Product): Product {
 // Apply what the AI corrected: fixed nutrition values and the Slovene ingredient list.
 export function applyAi(p: Product, ai: AiResult): Product {
   let out = p;
-  if (ai.nutr) {
+  if (ai.nutr && !p.userEdited) {
     const nu: Nutrition = { ...p.nutr };
     let changed = false;
     (Object.keys(ai.nutr) as (keyof Nutrition)[]).forEach((k) => {
@@ -44,7 +44,7 @@ export function applyAi(p: Product, ai: AiResult): Product {
     });
     if (changed) out = { ...out, nutr: nu, nutrByAi: true };
   }
-  if (ai.ingredientsSl && ai.ingredientsSl !== p.ingredients) out = { ...out, ingredientsSl: ai.ingredientsSl };
+  if (ai.ingredientsSl && ai.ingredientsSl !== p.ingredients && !(p.userEdited && /[čšž]/i.test(p.ingredients))) out = { ...out, ingredientsSl: ai.ingredientsSl };
   return out;
 }
 
@@ -85,6 +85,7 @@ function rawOff(p: any): Product {
     nova: num(p.nova_group),
     isDrink: cats.some((c) => /beverage|drink|water|juice|sodas/.test(c)),
     categories: p.categories || '',
+    categoryTags: cats,
   };
 }
 
@@ -233,4 +234,40 @@ export async function searchProducts(q: string): Promise<Product[]> {
   const url = `${BASE}/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=24&fields=${FIELDS}`;
   const j = await getJSON(url, 15000);
   return ((j && j.products) || []).filter((p: any) => p.code).map(toProduct);
+}
+
+// ---------- healthier alternatives ----------
+const altCache = new Map<string, Product[]>();
+const GRADE = { a: 5, b: 4, c: 3, d: 2, e: 1 } as Record<string, number>;
+
+// Similar products (same, most specific category) that are clearly healthier, popular ones first.
+export async function findAlternatives(p: Product, score: (x: Product) => number): Promise<Product[]> {
+  const hit = altCache.get(p.code);
+  if (hit) return hit;
+  const tags = (p.categoryTags ?? []).filter((t) => t.startsWith('en:'));
+  const mine = score(p);
+  const myGrade = GRADE[p.nutriscore ?? ''] ?? 0;
+  const seen = new Set([p.code]);
+  const out: { p: Product; s: number }[] = [];
+  // Most specific category first; fall back to broader ones if it has too few products.
+  for (const tag of tags.slice(-3).reverse()) {
+    for (const country of ['&countries_tags=en:slovenia', '']) {
+      const url = `${BASE}/api/v2/search?categories_tags=${encodeURIComponent(tag)}${country}&sort_by=unique_scans_n&page_size=40&fields=${FIELDS}`;
+      const j = await getJSON(url, 15000).catch(() => null);
+      for (const raw of j?.products ?? []) {
+        if (!raw.code || seen.has(String(raw.code))) continue;
+        const x = toProduct(raw);
+        if (x.name === 'Neznan izdelek' || x.nutr.kcal === undefined) continue;
+        seen.add(x.code);
+        const s = score(x);
+        const g = GRADE[x.nutriscore ?? ''] ?? 0;
+        if (s >= mine + 12 || (g && myGrade && g > myGrade && s > mine)) out.push({ p: x, s });
+      }
+      if (out.length >= 5) break;
+    }
+    if (out.length >= 5) break;
+  }
+  const res = out.sort((a, b) => b.s - a.s).slice(0, 6).map((o) => o.p);
+  altCache.set(p.code, res);
+  return res;
 }

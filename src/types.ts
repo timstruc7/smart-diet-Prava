@@ -27,9 +27,11 @@ export interface Product {
   nova?: number;
   isDrink: boolean;
   categories: string;
+  categoryTags?: string[]; // Open Food Facts category tags, most general first
   notes?: string[]; // legacy, no longer shown
   suspect?: Nutrition; // database values that looked wrong and were left out (passed to AI to correct)
   ingredientsSl?: string; // ingredients translated to Slovene by AI
+  userEdited?: boolean; // corrected by hand by a user (AI must not overwrite)
   nutrByAi?: boolean; // nutrition values corrected / completed by AI
   fromLabel?: boolean; // filled in from a photo of the label
   source?: string; // where the data came from, shown under the product

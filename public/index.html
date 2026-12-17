@@ -23,5 +23,11 @@
   <body>
     <noscript>Za Smart Diet vklopi JavaScript.</noscript>
     <div id="root"></div>
+    <script>
+      // Offline support and reminder notifications.
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+      }
+    </script>
   </body>
 </html>

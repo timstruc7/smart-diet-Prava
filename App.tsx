@@ -18,6 +18,7 @@ import { ScannerScreen } from './src/screens/ScannerScreen';
 import { ProductScreen } from './src/screens/ProductScreen';
 import { SearchScreen } from './src/screens/SearchScreen';
 import type { Product, ScanRecord } from './src/types';
+import { analyse } from './src/analysis';
 
 type Tab = 'home' | 'history' | 'saved' | 'profile';
 type Layer = { k: 'scanner' } | { k: 'search' } | { k: 'allergens' } | { k: 'product'; rec: ScanRecord };
@@ -88,7 +89,7 @@ function Root() {
           {l.k === 'scanner' && <ScannerScreen onClose={pop} onFound={found} onSearch={() => setStack((s) => [...s.slice(0, -1), { k: 'search' }])} />}
           {l.k === 'search' && <SearchScreen onBack={pop} onPick={found} />}
           {l.k === 'allergens' && <AllergensScreen onBack={pop} onDone={pop} />}
-          {l.k === 'product' && <ProductScreen rec={l.rec} onBack={pop} onProfile={() => { setStack([]); setTab('profile'); }} />}
+          {l.k === 'product' && <ProductScreen rec={l.rec} onBack={pop} onProfile={() => { setStack([]); setTab('profile'); }} onOpen={(p) => push({ k: 'product', rec: { product: p, analysis: analyse(p), at: Date.now() } })} />}
         </View>
       ))}
       <StatusBar style={top?.k === 'scanner' ? 'light' : 'dark'} />
