@@ -64,26 +64,3 @@ create policy "add products" on public.products for insert to authenticated with
 drop policy if exists "edit products" on public.products;
 create policy "edit products" on public.products for update to authenticated using (true) with check (true);
 
--- Opomnik za vodo: naročnine na obvestila (Edge Function "water-push").
-create table if not exists public.push_subs (
-  endpoint   text primary key,
-  user_id    uuid not null default auth.uid() references auth.users (id) on delete cascade,
-  sub        jsonb not null,
-  every_h    int not null default 2,
-  from_h     int not null default 8,
-  to_h       int not null default 21,
-  tz         text not null default 'Europe/Ljubljana',
-  last_sent  timestamptz,
-  created_at timestamptz not null default now()
-);
-alter table public.push_subs enable row level security;
-grant select, insert, update, delete on public.push_subs to authenticated;
-drop policy if exists "own subs" on public.push_subs;
-create policy "own subs" on public.push_subs for all to authenticated
-  using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
-
--- Ključi za obvestila; dostopa samo strežnik (brez pravil = nihče iz aplikacije).
-create table if not exists public.app_secrets (name text primary key, value text not null);
-alter table public.app_secrets enable row level security;
-grant all on public.app_secrets to service_role;
-grant all on public.push_subs to service_role;
